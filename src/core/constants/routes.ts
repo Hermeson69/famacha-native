@@ -1,0 +1,13 @@
+import type { Href } from 'expo-router';
+
+/**
+ * Route paths, the native counterpart of the PWA's `routes.ts`. Use these
+ * instead of raw strings in `router.push` / `<Link href>`.
+ */
+export const routes = {
+  home: '/',
+  history: '/history',
+  management: '/management',
+  profile: '/profile',
+  onboarding: '/onboarding',
+} as const satisfies Record<string, Href>;
