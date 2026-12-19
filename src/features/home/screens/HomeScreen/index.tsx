@@ -1,14 +1,97 @@
-import { Home2Icon } from '@solar-icons/react-native/bold-duotone/home-2';
-import { useTheme } from 'tempest-react-native-sdk';
+import { CameraIcon } from '@solar-icons/react-native/linear/camera';
+import { FlaskIcon } from '@solar-icons/react-native/linear/flask';
+import { GalleryIcon } from '@solar-icons/react-native/linear/gallery';
+import { QuestionCircleIcon } from '@solar-icons/react-native/linear/question-circle';
+import type { ImagePickerAsset } from 'expo-image-picker';
+import { useCallback } from 'react';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useStyles, useTheme, useUserPreferences } from 'tempest-react-native-sdk';
+import { AppBar, ThemedText, useToast } from 'tempest-react-native-sdk/ui';
 
-import { MigrationPlaceholder } from '@/shared/components';
+import { ActionCard } from '../../components/ActionCard';
+import { HOME_PENDING_TEXTS, HOME_TEXTS } from '../../data';
+import { useGalleryPicker } from '../../hooks/useGalleryPicker';
+import { createStyles, DESKTOP_MIN_WIDTH } from './styles.module';
 
+/**
+ * App home, ported 1:1 from the PWA `HomePage`: centred app bar with the help
+ * action, the hero (demo pill, title, AI badge, copy) and the two capture
+ * cards.
+ *
+ * - Ajuda reopens the onboarding, which replaced the PWA's `/info`.
+ * - Galeria opens the system picker (multiple images), as the PWA input does.
+ * - The camera and result flows are not migrated yet, so both actions end in
+ *   a toast for now. The ONNX warmup of the PWA comes with them.
+ */
 export function HomeScreen() {
   const theme = useTheme();
+  const styles = useStyles(createStyles);
+  const toast = useToast();
+  const { resetOnboarding } = useUserPreferences();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= DESKTOP_MIN_WIDTH;
+
+  const onGalleryPick = useCallback(
+    (assets: ImagePickerAsset[]) => {
+      toast.info(HOME_PENDING_TEXTS.gallery(assets.length));
+    },
+    [toast]
+  );
+  const openGallery = useGalleryPicker(onGalleryPick);
+
   return (
-    <MigrationPlaceholder
-      icon={<Home2Icon size={48} color={theme.colors.accent} />}
-      title="Home"
-    />
+    <View style={styles.page}>
+      <AppBar
+        title={HOME_TEXTS.appBarTitle}
+        centered
+        actions={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={HOME_TEXTS.helpLabel}
+            hitSlop={4}
+            onPress={() => {
+              void resetOnboarding();
+            }}
+            style={({ pressed }) => [styles.helpButton, pressed && styles.helpButtonPressed]}>
+            <QuestionCircleIcon size={22} color={theme.colors.text} />
+          </Pressable>
+        }
+      />
+
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={[styles.column, isDesktop && styles.columnDesktop]}>
+          <View style={[styles.hero, isDesktop && styles.heroDesktop]}>
+            <View style={styles.demoPill}>
+              <FlaskIcon size={14} color={styles.demoPillText.color} />
+              <ThemedText style={styles.demoPillText}>{HOME_TEXTS.demoPill}</ThemedText>
+            </View>
+            <ThemedText accessibilityRole="header" style={styles.heroTitle}>
+              {HOME_TEXTS.heroTitle}
+            </ThemedText>
+            <View style={styles.heroBadge}>
+              <ThemedText style={styles.heroBadgeText}>{HOME_TEXTS.heroBadge}</ThemedText>
+            </View>
+            <ThemedText style={styles.heroCopy}>{HOME_TEXTS.heroCopy}</ThemedText>
+          </View>
+
+          <View style={styles.actions}>
+            <ActionCard
+              icon={CameraIcon}
+              title={HOME_TEXTS.camera.title}
+              subtitle={HOME_TEXTS.camera.subtitle}
+              onPress={() => toast.info(HOME_PENDING_TEXTS.camera)}
+            />
+            <ActionCard
+              icon={GalleryIcon}
+              title={HOME_TEXTS.gallery.title}
+              subtitle={HOME_TEXTS.gallery.subtitle}
+              onPress={() => {
+                void openGallery();
+              }}
+            />
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   );
 }

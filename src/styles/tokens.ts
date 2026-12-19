@@ -1,8 +1,9 @@
 /**
  * FAMACHApp brand tokens, ported from the PWA (`famachapp-pwa/src/styles/tokens.ts`).
  *
- * Only the seeds go here: the SDK's `createTheme` derives every ramp, tint and
- * contrast-picked foreground from them (see `brandTheme.ts`).
+ * `BRAND_COLORS` are the seeds the SDK's `createTheme` derives ramps from;
+ * `SURFACE_COLORS` pin the surfaces and text to the PWA's exact values, so
+ * screens match it pixel for pixel instead of using the SDK's derived grays.
  */
 export const BRAND_COLORS = {
   light: {
@@ -23,13 +24,56 @@ export const BRAND_COLORS = {
   },
 } as const;
 
+export const SURFACE_COLORS = {
+  light: {
+    background: '#FFFFFF',
+    surface: '#FFFFFF',
+    surfaceSubtle: '#EBF1ED',
+    border: '#D8DEDB',
+    text: '#0E1A14',
+    textSecondary: '#3F4A45',
+    textMuted: '#6B7572',
+    accent: '#1B6E48',
+    accentTint: '#DDF0E6',
+  },
+  dark: {
+    background: '#0B0F0D',
+    surface: '#1A2520',
+    surfaceSubtle: '#243430',
+    border: '#34423D',
+    text: '#F4F7F5',
+    textSecondary: '#CED7D2',
+    textMuted: '#94A19A',
+    accent: '#48BC74',
+    accentTint: '#1F4030',
+  },
+} as const;
+
+/**
+ * The PWA "VERSÃO DEMO" pill. Its orange border and text are `:root`-only
+ * tokens in the PWA (they do not flip), only the soft fill does.
+ */
+export const DEMO_PILL_COLORS = {
+  light: { border: '#E07F2B', background: '#FCE9D5', text: '#B05E16' },
+  dark: { border: '#E07F2B', background: '#3A2916', text: '#B05E16' },
+} as const;
+
 /**
  * Colours that do not flip with the theme: the numbered-step accents of the
  * onboarding, drawn over their own tinted badge.
  */
 export const FIXED_COLORS = {
   onBrand: '#FFFFFF',
+  scrim: '#000000',
   stepBlue: '#2196F3',
   stepPurple: '#9C27B0',
   stepGreen: '#388E3C',
+} as const;
+
+/** PWA type scale (`FONT_TOKENS.size`) used by the ported screens. */
+export const FONT_SIZES = {
+  headingMd: 22,
+  title: 17,
+  textSmall: 13,
+  textXs: 12,
 } as const;
