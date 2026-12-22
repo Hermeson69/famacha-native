@@ -1,14 +1,120 @@
-import { HistoryIcon } from '@solar-icons/react-native/bold-duotone/history';
-import { useTheme } from 'tempest-react-native-sdk';
+import { InboxIcon } from '@solar-icons/react-native/linear/inbox';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { SectionList, View } from 'react-native';
+import { useStyles, useTheme } from 'tempest-react-native-sdk';
+import { useDraftFilters } from 'tempest-react-native-sdk/hooks';
+import { AppBar, EmptyState, ThemedText } from 'tempest-react-native-sdk/ui';
 
-import { MigrationPlaceholder } from '@/shared/components';
+import { resultDetail } from '@/core/constants';
 
+import { FilterPills } from '../../components/FilterPills';
+import { FilterSheet } from '../../components/FilterSheet';
+import { RecordCard } from '../../components/RecordCard';
+import { SearchToolbar } from '../../components/SearchToolbar';
+import { StatsGrid } from '../../components/StatsGrid';
+import { HISTORY_TEXTS } from '../../data';
+import {
+  type AdvancedFilter,
+  buildStats,
+  countActiveAdvanced,
+  emptyAdvancedFilter,
+  filterRecords,
+  type FilterValue,
+  groupByDay,
+} from '../../filters';
+import { getRecords } from '../../records';
+import type { AnalysisRecord } from '../../types';
+import { createStyles } from './styles.module';
+
+type HistorySection = {
+  title: string;
+  data: AnalysisRecord[];
+};
+
+/**
+ * History screen: summary stats, search toolbar, quick filter chips,
+ * advanced filter bottom sheet, and day-grouped record list.
+ */
 export function HistoryScreen() {
   const theme = useTheme();
+  const styles = useStyles(createStyles);
+
+  const records = useMemo(() => getRecords(), []);
+  const [filter, setFilter] = useState<FilterValue>('todos');
+  const [query, setQuery] = useState('');
+  const advanced = useDraftFilters<AdvancedFilter>(emptyAdvancedFilter());
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+
+  const advancedActiveCount = countActiveAdvanced(advanced.applied);
+  const stats = useMemo(() => buildStats(records), [records]);
+  const filtered = useMemo(
+    () => filterRecords(records, filter, advanced.applied, query),
+    [records, filter, advanced.applied, query]
+  );
+  const sections: HistorySection[] = useMemo(
+    () => groupByDay(filtered).map(([title, data]) => ({ title, data })),
+    [filtered]
+  );
+
+  const header = (
+    <View>
+      {records.length > 0 ? <StatsGrid stats={stats} /> : null}
+      <SearchToolbar
+        query={query}
+        onQueryChange={setQuery}
+        onOpenFilters={() => setFilterSheetOpen(true)}
+        activeFilters={advancedActiveCount}
+      />
+      <FilterPills value={filter} onChange={setFilter} />
+    </View>
+  );
+
   return (
-    <MigrationPlaceholder
-      icon={<HistoryIcon size={48} color={theme.colors.accent} />}
-      title="Histórico"
-    />
+    <View style={styles.page}>
+      <AppBar title={HISTORY_TEXTS.appBarTitle} centered />
+
+      <SectionList
+        sections={sections}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              icon={<InboxIcon size={36} color={theme.colors.textMuted} />}
+              title={HISTORY_TEXTS.emptyTitle}
+              description={
+                records.length > 0
+                  ? HISTORY_TEXTS.emptyNoMatch
+                  : HISTORY_TEXTS.emptyNoRecords
+              }
+            />
+          </View>
+        }
+        renderSectionHeader={({ section }) => (
+          <View style={styles.sectionHeader}>
+            <ThemedText style={styles.sectionHeaderText}>{section.title}</ThemedText>
+          </View>
+        )}
+        renderItem={({ item }) => (
+          <View style={styles.itemWrap}>
+            <RecordCard
+              record={item}
+              onPress={() => router.push(resultDetail(item.id))}
+            />
+          </View>
+        )}
+        stickySectionHeadersEnabled={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+      />
+
+      <FilterSheet
+        open={filterSheetOpen}
+        filters={advanced}
+        onClose={() => setFilterSheetOpen(false)}
+      />
+    </View>
   );
 }
