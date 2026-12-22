@@ -10,9 +10,3 @@ export const HOME_TEXTS = {
   camera: { title: 'Câmera', subtitle: 'Capturar foto' },
   gallery: { title: 'Galeria', subtitle: 'Selecionar imagem' },
 } as const;
-
-/** Feedback while the result flow is not migrated yet. */
-export const HOME_PENDING_TEXTS = {
-  gallery: (count: number) =>
-    `${count} ${count === 1 ? 'imagem selecionada' : 'imagens selecionadas'}. A análise ainda está sendo migrada do PWA.`,
-} as const;

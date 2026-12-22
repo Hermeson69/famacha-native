@@ -102,15 +102,15 @@ Referência visual: `../famachapp-pwa/src/features/diagnosis/pages/CameraPage/`.
 
 **Interfaces — Consumes:** `photoHandoff` da Task 1; `useGalleryPicker(onPick)` com a assinatura atual.
 
-- [ ] **Step 1:** Testes que falham:
+- [x] **Step 1:** Testes que falham:
   - sem handoff: "Nenhuma foto selecionada" e "Voltar ao início" → `router.replace('/')`
   - 1 foto: botão "Usar foto"; 3 fotos: "Usar 3 fotos" e o contador "1 de 3"
   - "Usar foto": toast "A análise ainda está sendo migrada do PWA."
   - "Refazer" com origem câmera → `router.replace('/camera')`
   - "Refazer" com origem galeria: nova escolha troca as fotos; cancelar mantém as atuais
-- [ ] **Step 2:** `export function ResultScreen()`: lê `peekPhotoHandoff()` uma vez no estado inicial e chama `clearPhotoHandoff()` ao desmontar. `AppBar` com título "Prévia" e voltar. Fotos com `expo-image` (`contentFit="contain"`) em `FlatList` horizontal paginada. Botões do SDK: "Refazer" (`secondary`) e "Usar foto" (`primary`), dentro da área segura.
-- [ ] **Step 3:** Na Home, a galeria faz `putPhotoHandoff({ source: 'gallery', photos })` e `router.push(routes.result)`. Remova `HOME_PENDING_TEXTS`.
-- [ ] **Step 4:** `npx jest src/features/diagnosis --maxWorkers=2` → PASS.
+- [x] **Step 2:** `export function ResultScreen()`: lê `peekPhotoHandoff()` uma vez no estado inicial e chama `clearPhotoHandoff()` ao desmontar. `AppBar` com título "Prévia" e voltar. Fotos com `expo-image` (`contentFit="contain"`) em `FlatList` horizontal paginada. Botões do SDK: "Refazer" (`secondary`) e "Usar foto" (`primary`), dentro da área segura.
+- [x] **Step 3:** Na Home, a galeria faz `putPhotoHandoff({ source: 'gallery', photos })` e `router.push(routes.result)`. Remova `HOME_PENDING_TEXTS`.
+- [x] **Step 4:** `npx jest src/features/diagnosis --maxWorkers=2` → PASS.
 
 ### Task 4: 404, erro de tela e documentação
 

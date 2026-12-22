@@ -12,3 +12,14 @@ export const CAMERA_TEXTS = {
     'Verifique se outro aplicativo está usando a câmera e tente novamente.',
   retryLabel: 'Tentar novamente',
 } as const;
+
+/** PT-BR copy for the photo preview screen. */
+export const RESULT_TEXTS = {
+  appBarTitle: 'Prévia',
+  emptyTitle: 'Nenhuma foto selecionada',
+  emptyActionLabel: 'Voltar ao início',
+  retakeLabel: 'Refazer',
+  confirmLabel: (count: number) => (count === 1 ? 'Usar foto' : `Usar ${count} fotos`),
+  counter: (current: number, total: number) => `${current} de ${total}`,
+  analysisPending: 'A análise ainda está sendo migrada do PWA.',
+} as const;

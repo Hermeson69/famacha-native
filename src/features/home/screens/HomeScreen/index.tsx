@@ -7,13 +7,14 @@ import { router } from 'expo-router';
 import { useCallback } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useStyles, useTheme, useUserPreferences } from 'tempest-react-native-sdk';
-import { AppBar, ThemedText, useToast } from 'tempest-react-native-sdk/ui';
+import { AppBar, ThemedText } from 'tempest-react-native-sdk/ui';
 
 import { routes } from '@/core/constants';
+import { putPhotoHandoff } from '@/features/diagnosis';
+import { useGalleryPicker } from '@/shared/hooks/useGalleryPicker';
 
 import { ActionCard } from '../../components/ActionCard';
-import { HOME_PENDING_TEXTS, HOME_TEXTS } from '../../data';
-import { useGalleryPicker } from '../../hooks/useGalleryPicker';
+import { HOME_TEXTS } from '../../data';
 import { createStyles, DESKTOP_MIN_WIDTH } from './styles.module';
 
 /**
@@ -23,23 +24,26 @@ import { createStyles, DESKTOP_MIN_WIDTH } from './styles.module';
  *
  * - Ajuda reopens the onboarding, which replaced the PWA's `/info`.
  * - Câmera navigates to `/camera`.
- * - Galeria opens the system picker (multiple images), as the PWA input does;
- *   the result screen is not migrated yet, so it ends in a toast for now.
+ * - Galeria opens the system picker (multiple images) and pushes `/result`.
  */
 export function HomeScreen() {
   const theme = useTheme();
   const styles = useStyles(createStyles);
-  const toast = useToast();
   const { resetOnboarding } = useUserPreferences();
   const { width } = useWindowDimensions();
   const isDesktop = width >= DESKTOP_MIN_WIDTH;
 
-  const onGalleryPick = useCallback(
-    (assets: ImagePickerAsset[]) => {
-      toast.info(HOME_PENDING_TEXTS.gallery(assets.length));
-    },
-    [toast]
-  );
+  const onGalleryPick = useCallback((assets: ImagePickerAsset[]) => {
+    putPhotoHandoff({
+      source: 'gallery',
+      photos: assets.map(({ uri, width: photoWidth, height: photoHeight }) => ({
+        uri,
+        width: photoWidth,
+        height: photoHeight,
+      })),
+    });
+    router.push(routes.result);
+  }, []);
   const openGallery = useGalleryPicker(onGalleryPick);
 
   return (
