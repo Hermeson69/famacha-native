@@ -75,13 +75,13 @@ export function clearPhotoHandoff(): void;
 
 Referência visual: `../famachapp-pwa/src/features/diagnosis/pages/CameraPage/`. Sem pílula de luminosidade e sem barra de luz.
 
-- [ ] **Step 1:** Testes que falham, com `expo-camera` e `expo-router` mockados:
+- [x] **Step 1:** Testes que falham, com `expo-camera` e `expo-router` mockados:
   - permissão não concedida: mostra "Permitir" **e** "Fechar câmera"
   - "Capturar foto" fica desabilitado até `onCameraReady`
   - dois toques seguidos: `takePictureAsync` chamado 1 vez, `router.replace('/result')` 1 vez, handoff `{ source: 'camera', photos: [{ uri, width, height }] }`
   - `takePictureAsync` rejeita: toast "Não foi possível capturar a foto. Tente novamente." e botão habilitado
   - `onMountError`: mostra "Não foi possível abrir a câmera"; "Tentar novamente" remonta a câmera
-- [ ] **Step 2:** `export function CameraScreen()`:
+- [x] **Step 2:** `export function CameraScreen()`:
   - `PermissionPage` (`tempest-react-native-sdk/screens`) com `permission="camera"` e `rationale` "Precisamos da câmera para fotografar a mucosa ocular do animal." só quando a permissão ainda pode ser pedida. Se estiver bloqueada, deixe o texto padrão do SDK, que orienta a abrir os ajustes: decida com `usePermissionStatus('camera')`.
   - Dentro dela, `CameraView` traseira em tela cheia, montada só com a tela em foco (`useIsFocused`), `takePictureAsync({ quality: 0.92 })`.
   - Trava do toque duplo com `useRef`, não só com estado.
@@ -89,8 +89,8 @@ Referência visual: `../famachapp-pwa/src/features/diagnosis/pages/CameraPage/`.
   - Botão "Fechar câmera" (40×40, topo esquerdo, dentro da área segura) sempre por cima, inclusive da permissão e do erro: `router.back()` ou, sem histórico, `router.replace(routes.home)`.
   - Botão de flash (topo direito) alterna `enableTorch`; rótulos "Ligar flash" / "Desligar flash".
   - Captura: botão 76, anel 60, rótulo "Capturar foto".
-- [ ] **Step 3:** Rota, `Stack.Screen` e Home; remova `HOME_PENDING_TEXTS.camera`.
-- [ ] **Step 4:** `npx jest src/features/diagnosis --maxWorkers=2` → PASS.
+- [x] **Step 3:** Rota, `Stack.Screen` e Home; remova `HOME_PENDING_TEXTS.camera`.
+- [x] **Step 4:** `npx jest src/features/diagnosis --maxWorkers=2` → PASS.
 
 ### Task 3: Prévia das fotos
 

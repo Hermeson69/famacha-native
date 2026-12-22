@@ -30,6 +30,7 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={hasCompletedOnboarding}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="camera" />
       </Stack.Protected>
     </Stack>
   );
