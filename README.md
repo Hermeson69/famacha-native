@@ -34,6 +34,7 @@ src/
 │   ├── onboarding.tsx
 │   ├── camera.tsx        câmera em tela cheia (expo-camera + PermissionPage)
 │   ├── result.tsx        prévia das fotos capturadas ou escolhidas
+│   ├── result/[id].tsx   detalhe de uma análise salva no histórico
 │   └── (tabs)/           Home, Histórico, Gestão, Perfil
 ├── core/
 │   ├── constants/        app.ts, routes.ts
@@ -78,5 +79,6 @@ src/
 | `/camera` | Câmera ✅ (permissão, flash e captura) |
 | `/result` | Prévia ✅ (somente prévia; análise por IA pendente) |
 | `/profile` | Perfil (tema + guia) — parcial |
-| `/history`, `/management` | placeholders |
+| `/history`, `/result/:id` | Histórico ✅ (com dados de exemplo em desenvolvimento) |
+| `/management` | placeholder |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |

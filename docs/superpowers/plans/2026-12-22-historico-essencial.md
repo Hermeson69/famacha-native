@@ -42,16 +42,16 @@ export function getRecordById(id: string): AnalysisRecord | null;
 export function filterRecords(records, filter, advanced, query): AnalysisRecord[];
 ```
 
-- [ ] **Step 1:** Testes que falham: chips (5 valores), busca por `animalId` e `notes` sem diferenciar maiúsculas, espécie, confiança mínima (100% aceita 0,9995), período com registro às 23:59 do dia "até", contagem de filtros ativos, agrupamento por dia, `formatConfidence(0.99996)` → `99,99%`, `formatDateTime` → `dd/mm/aaaa às hh:mm`.
-- [ ] **Step 2:** Porte `filters/data.ts`, `filters/utils.ts`, `utils.ts`, `famachaLabel.ts` e `format.ts` do PWA para os tipos acima.
-- [ ] **Step 3:** `records.ts` com 8 exemplos atrás de `__DEV__`, em 3 dias (hoje, ontem, 5 dias atrás), cobrindo as duas recomendações, as duas espécies, com e sem `vetScore`. Imagens `null` e `notes: 'Registro de exemplo'`.
-- [ ] **Step 4:** `npx jest src/features/history --maxWorkers=2` → PASS.
+- [x] **Step 1:** Testes que falham: chips (5 valores), busca por `animalId` e `notes` sem diferenciar maiúsculas, espécie, confiança mínima (100% aceita 0,9995), período com registro às 23:59 do dia "até", contagem de filtros ativos, agrupamento por dia, `formatConfidence(0.99996)` → `99,99%`, `formatDateTime` → `dd/mm/aaaa às hh:mm`.
+- [x] **Step 2:** Porte `filters/data.ts`, `filters/utils.ts`, `utils.ts`, `famachaLabel.ts` e `format.ts` do PWA para os tipos acima.
+- [x] **Step 3:** `records.ts` com 8 exemplos atrás de `__DEV__`, em 3 dias (hoje, ontem, 5 dias atrás), cobrindo as duas recomendações, as duas espécies, com e sem `vetScore`. Imagens `null` e `notes: 'Registro de exemplo'`.
+- [x] **Step 4:** `npx jest src/features/history --maxWorkers=2` → PASS.
 
 ### Task 2: Tela do Histórico
 
 **Files:** `src/features/history/screens/HistoryScreen/`, `src/features/history/components/{StatsGrid,SearchToolbar,FilterPills,FilterSheet,RecordCard}/`, cada um com `index.tsx` + `styles.module.ts`; teste `__tests__/HistoryScreen.test.tsx`.
 
-- [ ] **Step 1:** Testes que falham:
+- [x] **Step 1:** Testes que falham:
   - tocar no botão "Filtrar histórico" abre o sheet "Filtrar Histórico"
   - escolher "Caprino" não muda a lista até "Aplicar Filtros"; depois só há caprinos e o botão mostra o contador `1`
   - fechar o sheet sem aplicar e reabrir: "Caprino" desmarcado
@@ -59,10 +59,10 @@ export function filterRecords(records, filter, advanced, query): AnalysisRecord[
   - chip "Vermifugar" e busca filtram a lista
   - sem registros: "Nenhuma análise encontrada" e "Capture uma imagem na Home para começar a registrar análises."; com filtro sem resultado: "Tente outro filtro ou termo de busca."
   - tocar num card chama `router.push('/result/<id>')`
-- [ ] **Step 2:** Ordem da tela: `AppBar` "Histórico", resumo (4 cartões, 2 por linha), busca + botão de filtros com contador, chips em rolagem horizontal, lista. Use uma `SectionList` única: resumo, busca e chips no `ListHeaderComponent` como elemento (não função), para o teclado não fechar ao digitar. `paddingBottom: BOTTOM_TAB_INSET`.
-- [ ] **Step 3:** `FilterSheet` sobre o `BottomSheet`: Período (De / Até, um limita o outro), Espécie Animal (Ovino / Caprino), Confiança Mínima (0 a 100%, passo 5) e rodapé "Limpar" (1/3) e "Aplicar Filtros" (2/3). Aplicar fecha; fechar de qualquer outro jeito chama `discard()`.
-- [ ] **Step 4:** `RecordCard`: miniatura 64, `ID: #<animal>`, selo da recomendação, espécie, confiança, selo `FAMACHA n` quando houver `vetScore`, data e seta.
-- [ ] **Step 5:** `npx jest src/features/history --maxWorkers=2` → PASS.
+- [x] **Step 2:** Ordem da tela: `AppBar` "Histórico", resumo (4 cartões, 2 por linha), busca + botão de filtros com contador, chips em rolagem horizontal, lista. Use uma `SectionList` única: resumo, busca e chips no `ListHeaderComponent` como elemento (não função), para o teclado não fechar ao digitar. `paddingBottom: BOTTOM_TAB_INSET`.
+- [x] **Step 3:** `FilterSheet` sobre o `BottomSheet`: Período (De / Até, um limita o outro), Espécie Animal (Ovino / Caprino), Confiança Mínima (0 a 100%, passo 5) e rodapé "Limpar" (1/3) e "Aplicar Filtros" (2/3). Aplicar fecha; fechar de qualquer outro jeito chama `discard()`.
+- [x] **Step 4:** `RecordCard`: miniatura 64, `ID: #<animal>`, selo da recomendação, espécie, confiança, selo `FAMACHA n` quando houver `vetScore`, data e seta.
+- [x] **Step 5:** `npx jest src/features/history --maxWorkers=2` → PASS.
 
 ### Task 3: Resultado detalhado
 
@@ -70,7 +70,7 @@ export function filterRecords(records, filter, advanced, query): AnalysisRecord[
 
 **Interfaces — Produces:** `resultDetail(id: string): Href` em `routes.ts`, com o `id` codificado.
 
-- [ ] **Step 1:** Testes que falham: mostra recomendação, confiança, animal, espécie e data; "Recorte" troca a imagem; `vetScore` nulo mostra "Pendente"; id inexistente mostra "Análise não encontrada" e "Voltar ao histórico".
-- [ ] **Step 2:** `AppBar` "Resultados da Análise" com voltar; cartão da imagem 4:3 com Original / Recorte; cartão "Resultado da Análise" (ícone, recomendação, "Confiança do Modelo" e barra), igual ao `RecommendationCard`; cartão "Informações Adicionais" só de leitura: Identificação do Animal, Espécie do Animal, FAMACHA do analista, Data da análise e Observações (se houver).
-- [ ] **Step 3:** Atualize no README a linha do Histórico: pronto, com dados de exemplo em desenvolvimento.
-- [ ] **Step 4:** Um de cada vez: `npx jest --maxWorkers=2`, `npx tsc --noEmit`, `npx expo lint` → sem erro.
+- [x] **Step 1:** Testes que falham: mostra recomendação, confiança, animal, espécie e data; "Recorte" troca a imagem; `vetScore` nulo mostra "Pendente"; id inexistente mostra "Análise não encontrada" e "Voltar ao histórico".
+- [x] **Step 2:** `AppBar` "Resultados da Análise" com voltar; cartão da imagem 4:3 com Original / Recorte; cartão "Resultado da Análise" (ícone, recomendação, "Confiança do Modelo" e barra), igual ao `RecommendationCard`; cartão "Informações Adicionais" só de leitura: Identificação do Animal, Espécie do Animal, FAMACHA do analista, Data da análise e Observações (se houver).
+- [x] **Step 3:** Atualize no README a linha do Histórico: pronto, com dados de exemplo em desenvolvimento.
+- [x] **Step 4:** Um de cada vez: `npx jest --maxWorkers=2`, `npx tsc --noEmit`, `npx expo lint` → sem erro.
