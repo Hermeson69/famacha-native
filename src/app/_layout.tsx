@@ -46,6 +46,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="camera" />
         <Stack.Screen name="result" />
+        <Stack.Screen name="result/[id]" />
       </Stack.Protected>
     </Stack>
   );

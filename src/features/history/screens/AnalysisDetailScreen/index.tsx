@@ -1,0 +1,240 @@
+import { AlignLeftIcon } from '@solar-icons/react-native/linear/align-left';
+import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
+import { CloseCircleIcon } from '@solar-icons/react-native/linear/close-circle';
+import { GalleryIcon } from '@solar-icons/react-native/linear/gallery';
+import { InboxIcon } from '@solar-icons/react-native/linear/inbox';
+import { ShieldCheckIcon } from '@solar-icons/react-native/linear/shield-check';
+import { ShieldWarningIcon } from '@solar-icons/react-native/linear/shield-warning';
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStyles, useTheme } from 'tempest-react-native-sdk';
+import { AppBar, EmptyState, SegmentedControl, ThemedText } from 'tempest-react-native-sdk/ui';
+
+import { routes } from '@/core/constants';
+
+import { DETAIL_TEXTS } from '../../data';
+import {
+  formatConfidence,
+  formatDateTime,
+  recommendationLabel,
+  speciesLabel,
+} from '../../format';
+import { getRecordById } from '../../records';
+import { createStyles } from './styles.module';
+
+type ImageView = 'original' | 'crop';
+
+const SCROLL_BOTTOM_MIN_PADDING = 24;
+
+/**
+ * Read-only analysis detail screen reached from history records (`/result/:id`).
+ */
+export function AnalysisDetailScreen() {
+  const theme = useTheme();
+  const styles = useStyles(createStyles);
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const recordId = rawId ? decodeURIComponent(rawId) : undefined;
+  const record = recordId ? getRecordById(recordId) : null;
+
+  const [view, setView] = useState<ImageView>('original');
+
+  const handleBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace(routes.history);
+  }, []);
+
+  if (!record) {
+    return (
+      <View style={styles.page}>
+        <AppBar title={DETAIL_TEXTS.appBarTitle} showBack onBack={handleBack} />
+        <View style={styles.emptyWrap}>
+          <EmptyState
+            icon={<InboxIcon size={36} color={theme.colors.textMuted} />}
+            title={DETAIL_TEXTS.notFoundTitle}
+            description={DETAIL_TEXTS.notFoundDescription}
+            actionLabel={DETAIL_TEXTS.backToHistoryLabel}
+            onAction={() => router.replace(routes.history)}
+          />
+        </View>
+      </View>
+    );
+  }
+
+  const activeImageUri =
+    view === 'original' ? record.imageOriginalUri : record.imageCropUri;
+  const isVermifugar = record.classification.recommendation === 'vermifugar';
+  const confidencePct = Math.min(
+    100,
+    Math.max(0, record.classification.confidence * 100)
+  );
+  const notes = record.notes.trim();
+
+  return (
+    <View style={styles.page}>
+      <AppBar title={DETAIL_TEXTS.appBarTitle} showBack onBack={handleBack} />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, SCROLL_BOTTOM_MIN_PADDING) },
+        ]}
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.card}>
+          <View style={styles.imageWrap}>
+            {activeImageUri ? (
+              <Image
+                source={{ uri: activeImageUri }}
+                style={styles.image}
+                contentFit="cover"
+              />
+            ) : (
+              <View style={styles.imagePlaceholder}>
+                <GalleryIcon size={32} color={theme.colors.textMuted} />
+                <ThemedText style={styles.imagePlaceholderText}>
+                  {DETAIL_TEXTS.noImageLabel}
+                </ThemedText>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.imageToolbar}>
+            <ThemedText style={styles.imageLabel}>
+              {DETAIL_TEXTS.imageViewLabel}
+            </ThemedText>
+            <SegmentedControl<ImageView>
+              value={view}
+              onChange={setView}
+              style={styles.segmented}
+              options={[
+                { value: 'original', label: DETAIL_TEXTS.originalLabel },
+                { value: 'crop', label: DETAIL_TEXTS.cropLabel },
+              ]}
+            />
+          </View>
+        </View>
+
+        <View style={styles.resultCard}>
+          <View style={styles.resultRow}>
+            <View
+              style={[
+                styles.resultIcon,
+                isVermifugar && styles.resultIconVermifugar,
+              ]}>
+              {isVermifugar ? (
+                <CloseCircleIcon size={28} color={theme.colors.danger} />
+              ) : (
+                <CheckCircleIcon size={28} color={theme.colors.success} />
+              )}
+            </View>
+            <View style={styles.resultText}>
+              <ThemedText style={styles.resultLabel}>
+                {DETAIL_TEXTS.resultLabel}
+              </ThemedText>
+              <ThemedText
+                style={[
+                  styles.resultValue,
+                  isVermifugar && styles.resultValueVermifugar,
+                ]}>
+                {recommendationLabel(record.classification.recommendation)}
+              </ThemedText>
+            </View>
+          </View>
+
+          <View style={styles.confidenceRow}>
+            <View style={styles.confidenceLabelWrap}>
+              {isVermifugar ? (
+                <ShieldWarningIcon size={16} color={theme.colors.textSecondary} />
+              ) : (
+                <ShieldCheckIcon size={16} color={theme.colors.textSecondary} />
+              )}
+              <ThemedText style={styles.confidenceLabel}>
+                {DETAIL_TEXTS.confidenceLabel}
+              </ThemedText>
+            </View>
+            <ThemedText
+              style={[
+                styles.confidenceValue,
+                isVermifugar && styles.confidenceValueVermifugar,
+              ]}>
+              {formatConfidence(record.classification.confidence)}
+            </ThemedText>
+          </View>
+
+          <View style={styles.confidenceBar}>
+            <View
+              style={[
+                styles.confidenceFill,
+                isVermifugar && styles.confidenceFillVermifugar,
+                { width: `${confidencePct}%` },
+              ]}
+            />
+          </View>
+        </View>
+
+        <View style={styles.metaCard}>
+          <View style={styles.metaHeader}>
+            <AlignLeftIcon size={18} color={theme.colors.accent} />
+            <ThemedText style={styles.metaTitle}>
+              {DETAIL_TEXTS.additionalInfoTitle}
+            </ThemedText>
+          </View>
+
+          <View style={styles.infoRow}>
+            <ThemedText style={styles.infoLabel}>
+              {DETAIL_TEXTS.animalIdLabel}
+            </ThemedText>
+            <ThemedText style={styles.infoValue}>
+              {record.animalId || '—'}
+            </ThemedText>
+          </View>
+
+          <View style={styles.infoRow}>
+            <ThemedText style={styles.infoLabel}>
+              {DETAIL_TEXTS.speciesLabel}
+            </ThemedText>
+            <ThemedText style={styles.infoValue}>
+              {speciesLabel(record.species)}
+            </ThemedText>
+          </View>
+
+          <View style={styles.infoRow}>
+            <ThemedText style={styles.infoLabel}>
+              {DETAIL_TEXTS.vetScoreLabel}
+            </ThemedText>
+            <ThemedText style={styles.infoValue}>
+              {record.vetScore !== null
+                ? DETAIL_TEXTS.vetScoreValue(record.vetScore)
+                : DETAIL_TEXTS.vetScorePending}
+            </ThemedText>
+          </View>
+
+          <View style={styles.infoRow}>
+            <ThemedText style={styles.infoLabel}>
+              {DETAIL_TEXTS.analyzedAtLabel}
+            </ThemedText>
+            <ThemedText style={styles.infoValue}>
+              {formatDateTime(record.createdAt)}
+            </ThemedText>
+          </View>
+
+          {notes ? (
+            <View style={styles.notesBlock}>
+              <ThemedText style={styles.infoLabel}>
+                {DETAIL_TEXTS.notesLabel}
+              </ThemedText>
+              <ThemedText style={styles.notesValue}>{notes}</ThemedText>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
