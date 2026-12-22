@@ -90,6 +90,15 @@ export const FIXED_COLORS = {
   stepGreen: '#388E3C',
 } as const;
 
+/** Levels 1-5 of the FAMACHA scale (`VetScorePicker`), from healthy red to pale. */
+export const FAMACHA_SCALE_COLORS = {
+  1: '#C92A2A',
+  2: '#E66B4F',
+  3: '#E89B5B',
+  4: '#F2B98C',
+  5: '#F8D6BD',
+} as const;
+
 /** PWA type scale (`FONT_TOKENS.size`) used by the ported screens. */
 export const FONT_SIZES = {
   headingMd: 22,
