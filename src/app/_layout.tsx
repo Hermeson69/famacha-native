@@ -2,11 +2,25 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useUserPreferences } from 'tempest-react-native-sdk';
+import { ErrorBoundary, type ErrorBoundaryRenderProps } from 'tempest-react-native-sdk/error-boundary';
 import { BootScreen } from 'tempest-react-native-sdk/layouts';
+import { ErrorPage } from 'tempest-react-native-sdk/screens';
 
 import { AppProviders } from '@/core/providers/AppProviders';
 
 void SplashScreen.preventAutoHideAsync();
+
+/**
+ * Navigation-free root fallback: hides the native splash so an early boot
+ * failure never traps the app behind it, and lets the user reset the boundary.
+ */
+function RootErrorFallback({ error, reset }: ErrorBoundaryRenderProps) {
+  useEffect(() => {
+    SplashScreen.hide();
+  }, []);
+
+  return <ErrorPage error={error} reset={reset} showDetails={__DEV__} />;
+}
 
 /**
  * Onboarding gate: until the SDK preferences are read from storage the boot
@@ -40,7 +54,9 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <AppProviders>
-      <RootNavigator />
+      <ErrorBoundary fallback={(props) => <RootErrorFallback {...props} />}>
+        <RootNavigator />
+      </ErrorBoundary>
     </AppProviders>
   );
 }
