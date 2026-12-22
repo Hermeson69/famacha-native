@@ -48,9 +48,9 @@ export function clearPhotoHandoff(): void;
 ```
 `routes.camera = '/camera'`, `routes.result = '/result'`.
 
-- [ ] **Step 1:** `npx expo install expo-camera`. Depois, como dev: `jest-expo`, `jest`, `@types/jest` (via `npx expo install ... -- --save-dev`) e `@testing-library/react-native@^14.1.1`, `test-renderer@^1`, `@react-native/jest-preset@0.88.2` (via `npm install -D`).
-- [ ] **Step 2:** `jest.config.js` com `preset: 'tempest-react-native-sdk'` e o alias `@/` igual ao do `tsconfig.json`; preserve os `moduleNameMapper` do preset. Script `"test": "jest --maxWorkers=2"`.
-- [ ] **Step 3:** Em `app.json`, adicione o plugin e bloqueie o microfone (o `expo-image-picker` também o pede):
+- [x] **Step 1:** `npx expo install expo-camera`. Depois, como dev: `jest-expo`, `jest`, `@types/jest` (via `npx expo install ... -- --save-dev`) e `@testing-library/react-native@^14.1.1`, `test-renderer@^1`, `@react-native/jest-preset@0.88.2` (via `npm install -D`).
+- [x] **Step 2:** `jest.config.js` com `preset: 'tempest-react-native-sdk'` e o alias `@/` igual ao do `tsconfig.json`; preserve os `moduleNameMapper` do preset. Script `"test": "jest --maxWorkers=2"`.
+- [x] **Step 3:** Em `app.json`, adicione o plugin e bloqueie o microfone (o `expo-image-picker` também o pede):
 ```json
 ["expo-camera", {
   "cameraPermission": "O FAMACHApp usa a câmera para fotografar a mucosa ocular do animal.",
@@ -60,9 +60,9 @@ export function clearPhotoHandoff(): void;
 }]
 ```
 `"android": { "blockedPermissions": ["android.permission.RECORD_AUDIO"] }`
-- [ ] **Step 4:** Teste que falha: `peek` devolve `null` no início; após `put`, devolve o mesmo valor em duas leituras; um segundo `put` substitui; `clear` volta a `null`.
-- [ ] **Step 5:** Implemente `photoHandoff.ts` (variável de módulo) e as rotas.
-- [ ] **Step 6:** `npx jest src/features/diagnosis --maxWorkers=2` → PASS; `npx expo config --type public` → sem erro.
+- [x] **Step 4:** Teste que falha: `peek` devolve `null` no início; após `put`, devolve o mesmo valor em duas leituras; um segundo `put` substitui; `clear` volta a `null`.
+- [x] **Step 5:** Implemente `photoHandoff.ts` (variável de módulo) e as rotas.
+- [x] **Step 6:** `npx jest src/features/diagnosis --maxWorkers=2` → PASS; `npx expo config --type public` → sem erro.
 
 ### Task 2: Tela da câmera
 
