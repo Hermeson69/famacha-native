@@ -2,8 +2,8 @@
  * FAMACHApp brand tokens, ported from the PWA (`famachapp-pwa/src/styles/tokens.ts`).
  *
  * `BRAND_COLORS` are the seeds the SDK's `createTheme` derives ramps from;
- * `SURFACE_COLORS` pin the surfaces and text to the PWA's exact values, so
- * screens match it pixel for pixel instead of using the SDK's derived grays.
+ * `SURFACE_COLORS` pin the surfaces and text instead of using the SDK's derived
+ * grays: light matches the PWA, dark is neutral black (the PWA's is green-tinted).
  */
 export const BRAND_COLORS = {
   light: {
@@ -20,7 +20,7 @@ export const BRAND_COLORS = {
     vermifugar: '#FF9696',
     naoVermifugar: '#5FCB85',
     info: '#7AB3FF',
-    gray: '#94A19A',
+    gray: '#9A9A9A',
   },
 } as const;
 
@@ -37,13 +37,13 @@ export const SURFACE_COLORS = {
     accentTint: '#DDF0E6',
   },
   dark: {
-    background: '#0B0F0D',
-    surface: '#1A2520',
-    surfaceSubtle: '#243430',
-    border: '#34423D',
-    text: '#F4F7F5',
-    textSecondary: '#CED7D2',
-    textMuted: '#94A19A',
+    background: '#000000',
+    surface: '#121212',
+    surfaceSubtle: '#1E1E1E',
+    border: '#2E2E2E',
+    text: '#F5F5F5',
+    textSecondary: '#D0D0D0',
+    textMuted: '#9A9A9A',
     accent: '#48BC74',
     accentTint: '#1F4030',
   },
