@@ -8,10 +8,29 @@ const CAPTURE_BUTTON_SIZE = 76;
 const CAPTURE_INNER_SIZE = 60;
 const FRAME_MAX_SIZE = 360;
 const FRAME_RATIO = 0.7;
+const FRAME_BORDER_WIDTH = 3;
+const FRAME_BORDER_RADIUS = 24;
+const MASK_UNDERLAP_PX = 1;
+
+function withAlpha(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 /** Computes the central square viewfinder side length from the viewport size. */
 export function getCameraFrameSize(width: number, height: number): number {
   return Math.min(width * FRAME_RATIO, height * FRAME_RATIO, FRAME_MAX_SIZE);
+}
+
+/** Computes the single rounded-cutout mask dimensions aligned under the frame border. */
+export function getCameraMaskLayout(width: number, height: number, frameSize: number) {
+  const borderWidth = Math.max(width, height);
+  const side = frameSize - MASK_UNDERLAP_PX * 2 + borderWidth * 2;
+  const radius = borderWidth + FRAME_BORDER_RADIUS - MASK_UNDERLAP_PX;
+  return { borderWidth, side, radius };
 }
 
 /** Styles for the full-screen camera viewfinder, overlays and controls. */
@@ -30,19 +49,20 @@ export function createStyles(theme: AppTheme) {
     },
     maskOverlay: {
       ...StyleSheet.absoluteFill,
-    },
-    maskRow: {
-      flexDirection: 'row',
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     maskScrim: {
-      flex: 1,
-      backgroundColor: FIXED_COLORS.scrim,
+      position: 'absolute',
+      backgroundColor: 'transparent',
+      borderColor: FIXED_COLORS.scrim,
       opacity: 0.55,
     },
     frame: {
-      borderWidth: 3,
-      borderRadius: 24,
-      borderColor: FIXED_COLORS.onBrand,
+      borderWidth: FRAME_BORDER_WIDTH,
+      borderRadius: FRAME_BORDER_RADIUS,
+      borderColor: theme.colors.accent,
     },
     topControl: {
       position: 'absolute',
@@ -76,13 +96,17 @@ export function createStyles(theme: AppTheme) {
       width: CAPTURE_BUTTON_SIZE,
       height: CAPTURE_BUTTON_SIZE,
       borderRadius: CAPTURE_BUTTON_SIZE / 2,
-      borderWidth: 4,
-      borderColor: FIXED_COLORS.onBrand,
+      backgroundColor: withAlpha(FIXED_COLORS.onBrand, 0.95),
       alignItems: 'center',
       justifyContent: 'center',
+      shadowColor: FIXED_COLORS.scrim,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.45,
+      shadowRadius: 24,
+      elevation: 8,
     },
     captureButtonDisabled: {
-      opacity: 0.45,
+      backgroundColor: withAlpha(FIXED_COLORS.onBrand, 0.4),
     },
     captureButtonPressed: {
       transform: [{ scale: 0.94 }],
@@ -92,6 +116,8 @@ export function createStyles(theme: AppTheme) {
       height: CAPTURE_INNER_SIZE,
       borderRadius: CAPTURE_INNER_SIZE / 2,
       backgroundColor: FIXED_COLORS.onBrand,
+      borderWidth: 4,
+      borderColor: FIXED_COLORS.scrim,
     },
     mountErrorContainer: {
       flex: 1,

@@ -16,7 +16,7 @@ import { FIXED_COLORS } from '@/styles';
 
 import { CAMERA_TEXTS } from '../../data';
 import { putPhotoHandoff } from '../../photoHandoff';
-import { createStyles, getCameraFrameSize } from './styles.module';
+import { createStyles, getCameraFrameSize, getCameraMaskLayout } from './styles.module';
 
 const CAPTURE_QUALITY = 0.92;
 const TOP_CONTROL_MARGIN = 16;
@@ -62,6 +62,7 @@ export function CameraScreen() {
 
   const isBlocked = status === 'denied' && !canAskAgain;
   const frameSize = getCameraFrameSize(width, height);
+  const maskLayout = getCameraMaskLayout(width, height, frameSize);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -179,13 +180,19 @@ export function CameraScreen() {
             ) : null}
 
             <View pointerEvents="none" style={styles.maskOverlay}>
-              <View style={styles.maskScrim} />
-              <View style={[styles.maskRow, { height: frameSize }]}>
-                <View style={styles.maskScrim} />
-                <View style={[styles.frame, { width: frameSize, height: frameSize }]} />
-                <View style={styles.maskScrim} />
-              </View>
-              <View style={styles.maskScrim} />
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.maskScrim,
+                  {
+                    width: maskLayout.side,
+                    height: maskLayout.side,
+                    borderWidth: maskLayout.borderWidth,
+                    borderRadius: maskLayout.radius,
+                  },
+                ]}
+              />
+              <View style={[styles.frame, { width: frameSize, height: frameSize }]} />
             </View>
 
             <Pressable
