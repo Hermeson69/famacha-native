@@ -14,6 +14,7 @@ import {
   speciesLabel,
 } from '../../format';
 import type { AnalysisRecord } from '../../types';
+import { SpeciesIcon } from '../SpeciesIcon';
 import { createStyles } from './styles.module';
 
 type RecordCardProps = {
@@ -28,9 +29,6 @@ export function RecordCard({ record, onPress }: RecordCardProps) {
   const theme = useTheme();
   const styles = useStyles(createStyles);
   const isVermifugar = record.classification.recommendation === 'vermifugar';
-  const speciesEmoji = HISTORY_TEXTS.speciesOptions.find(
-    (option) => option.value === record.species
-  )?.emoji;
   const recommendation = recommendationLabel(record.classification.recommendation);
 
   return (
@@ -70,11 +68,18 @@ export function RecordCard({ record, onPress }: RecordCardProps) {
             </ThemedText>
           </View>
 
-          <ThemedText style={styles.metaItemText}>
-            {`${speciesEmoji} ${speciesLabel(record.species)}`}
-          </ThemedText>
+          <View style={styles.iconText}>
+            <SpeciesIcon
+              species={record.species}
+              size={16}
+              color={theme.colors.textSecondary}
+            />
+            <ThemedText style={styles.metaItemText}>
+              {speciesLabel(record.species)}
+            </ThemedText>
+          </View>
 
-          <View style={styles.confidenceWrap}>
+          <View style={styles.iconText}>
             <ChartIcon size={13} color={theme.colors.text} />
             <ThemedText style={styles.confidenceText}>
               {formatConfidence(record.classification.confidence, 0)}

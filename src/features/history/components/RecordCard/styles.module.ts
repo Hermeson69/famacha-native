@@ -83,7 +83,7 @@ export function createStyles(theme: AppTheme) {
       lineHeight: 16,
       color: theme.colors.textSecondary,
     },
-    confidenceWrap: {
+    iconText: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 3,

@@ -1,9 +1,10 @@
 import { Pressable, View } from 'react-native';
-import { useStyles } from 'tempest-react-native-sdk';
+import { useStyles, useTheme } from 'tempest-react-native-sdk';
 import { ThemedText } from 'tempest-react-native-sdk/ui';
 
 import { HISTORY_TEXTS } from '../../data';
 import type { Species } from '../../types';
+import { SpeciesIcon } from '../SpeciesIcon';
 import { createStyles } from './styles.module';
 
 type SpeciesCardsProps = {
@@ -16,6 +17,7 @@ type SpeciesCardsProps = {
  * and read-only in AnalysisDetailScreen.
  */
 export function SpeciesCards({ selected, onToggle }: SpeciesCardsProps) {
+  const theme = useTheme();
   const styles = useStyles(createStyles);
   const interactive = Boolean(onToggle);
 
@@ -26,9 +28,13 @@ export function SpeciesCards({ selected, onToggle }: SpeciesCardsProps) {
 
         const content = (
           <>
-            <ThemedText accessible={false} style={styles.emoji}>
-              {option.emoji}
-            </ThemedText>
+            <View style={[styles.iconCircle, active && styles.iconCircleActive]}>
+              <SpeciesIcon
+                species={option.value}
+                size={20}
+                color={active ? theme.colors.accentText : theme.colors.textMuted}
+              />
+            </View>
             <ThemedText style={[styles.label, active && styles.labelActive]}>
               {option.label}
             </ThemedText>

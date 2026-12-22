@@ -3,6 +3,8 @@ import type { AppTheme } from 'tempest-react-native-sdk';
 
 import { FONT_SIZES, SOFT_COLORS } from '@/styles';
 
+const ICON_BADGE_SIZE = 32;
+
 /** Shared two-card species selector styles used in FilterSheet and AnalysisDetailScreen. */
 export function createStyles(theme: AppTheme) {
   const primarySoft = SOFT_COLORS[theme.mode].primary;
@@ -32,9 +34,16 @@ export function createStyles(theme: AppTheme) {
     cardPressed: {
       opacity: 0.85,
     },
-    emoji: {
-      fontSize: 24,
-      lineHeight: 30,
+    iconCircle: {
+      width: ICON_BADGE_SIZE,
+      height: ICON_BADGE_SIZE,
+      borderRadius: ICON_BADGE_SIZE / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.colors.surfaceSubtle,
+    },
+    iconCircleActive: {
+      backgroundColor: theme.colors.accent,
     },
     label: {
       fontSize: FONT_SIZES.textSmall,

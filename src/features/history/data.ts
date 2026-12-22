@@ -27,8 +27,8 @@ export const HISTORY_TEXTS = {
     { kind: 'validation', value: 'pendentes', label: 'Pendentes' },
   ],
   speciesOptions: [
-    { value: 'ovino', label: 'Ovino', emoji: '🐑' },
-    { value: 'caprino', label: 'Caprino', emoji: '🐐' },
+    { value: 'ovino', label: 'Ovino' },
+    { value: 'caprino', label: 'Caprino' },
   ],
 } as const;
 
