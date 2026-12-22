@@ -121,12 +121,12 @@ Referência visual: `../famachapp-pwa/src/features/diagnosis/pages/CameraPage/`.
 
 **Interfaces — Produces:** `RouteErrorBoundary({ error, retry }: ErrorBoundaryProps)`, tipo de `expo-router`.
 
-- [ ] **Step 1:** Teste que falha: mostra "Algo deu errado"; "Tentar de novo" chama `retry`; "Voltar ao início" chama `router.replace('/')`; com `__DEV__` falso, `error.message` não aparece.
-- [ ] **Step 2:** Implemente sobre `ErrorPage` do SDK, com `showDetails={__DEV__}`.
-- [ ] **Step 3:** Cada tela, inclusive as das abas, exporta `RouteErrorBoundary as ErrorBoundary`, para a barra de abas continuar visível. **Não** exporte no `_layout.tsx` raiz: ali ficaria fora do `AppProviders`, sem tema. No raiz, envolva `RootNavigator` (dentro do `AppProviders`) com o `ErrorBoundary` do SDK, com `ErrorPage` de fallback e só `reset`; o fallback precisa também esconder a splash.
-- [ ] **Step 4:** `+not-found.tsx` renderiza `NotFoundPage` do SDK com a descrição "A página que você procura não existe ou foi removida."
-- [ ] **Step 5:** Atualize no README a tabela de migração, a arquitetura (`diagnosis`) e `npm test`.
-- [ ] **Step 6:** Um de cada vez: `npx jest --maxWorkers=2`, `npx tsc --noEmit`, `npx expo lint`, `npx expo install --check` → todos sem erro.
+- [x] **Step 1:** Teste que falha: mostra "Algo deu errado"; "Tentar de novo" chama `retry`; "Voltar ao início" chama `router.replace('/')`; com `__DEV__` falso, `error.message` não aparece.
+- [x] **Step 2:** Implemente sobre `ErrorPage` do SDK, com `showDetails={__DEV__}`.
+- [x] **Step 3:** Cada tela, inclusive as das abas, exporta `RouteErrorBoundary as ErrorBoundary`, para a barra de abas continuar visível. **Não** exporte no `_layout.tsx` raiz: ali ficaria fora do `AppProviders`, sem tema. No raiz, envolva `RootNavigator` (dentro do `AppProviders`) com o `ErrorBoundary` do SDK, com `ErrorPage` de fallback e só `reset`; o fallback precisa também esconder a splash.
+- [x] **Step 4:** `+not-found.tsx` renderiza `NotFoundPage` do SDK com a descrição "A página que você procura não existe ou foi removida."
+- [x] **Step 5:** Atualize no README a tabela de migração, a arquitetura (`diagnosis`) e `npm test`.
+- [x] **Step 6:** Um de cada vez: `npx jest --maxWorkers=2`, `npx tsc --noEmit`, `npx expo lint`, `npx expo install --check` → todos sem erro.
 
 ## Verificação manual (usuário, em aparelho)
 
