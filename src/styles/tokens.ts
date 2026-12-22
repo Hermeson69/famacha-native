@@ -59,6 +59,26 @@ export const DEMO_PILL_COLORS = {
 } as const;
 
 /**
+ * Soft background tints matching `--color-*-soft` in the PWA `tokens.css`.
+ */
+export const SOFT_COLORS = {
+  light: {
+    primary: '#DDF0E6',
+    accent: '#FCE9D5',
+    vermifugar: '#FBDADA',
+    naoVermifugar: '#D6EFE0',
+    info: '#DCE9FE',
+  },
+  dark: {
+    primary: '#1F4030',
+    accent: '#3A2916',
+    vermifugar: '#3F1818',
+    naoVermifugar: '#1F4030',
+    info: '#1A2A40',
+  },
+} as const;
+
+/**
  * Colours that do not flip with the theme: the numbered-step accents of the
  * onboarding, drawn over their own tinted badge.
  */
@@ -73,7 +93,10 @@ export const FIXED_COLORS = {
 /** PWA type scale (`FONT_TOKENS.size`) used by the ported screens. */
 export const FONT_SIZES = {
   headingMd: 22,
+  headingSm: 18,
   title: 17,
+  textMedium: 14,
   textSmall: 13,
   textXs: 12,
+  textTiny: 11,
 } as const;
