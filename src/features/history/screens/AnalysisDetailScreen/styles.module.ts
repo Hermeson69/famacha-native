@@ -1,12 +1,12 @@
 import { StyleSheet } from 'react-native';
 import type { AppTheme } from 'tempest-react-native-sdk';
 
-import { FONT_SIZES, SOFT_COLORS } from '@/styles';
+import { FONT_SIZES } from '@/styles';
 
-/** Mirrors `.imageCard`, `.resultCard`, `.metaCard` of the PWA `ResultPage`. */
+const RESULT_BOX_SIZE = 64;
+
+/** Detail screen styles with radius-20 soft cards, pill toggle, and 64dp icon frame. */
 export function createStyles(theme: AppTheme) {
-  const soft = SOFT_COLORS[theme.mode];
-
   return StyleSheet.create({
     page: {
       flex: 1,
@@ -23,19 +23,19 @@ export function createStyles(theme: AppTheme) {
       gap: 16,
     },
     card: {
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceSubtle,
       borderWidth: 1,
       borderColor: theme.colors.border,
-      borderRadius: 16,
+      borderRadius: 20,
       padding: 12,
       gap: 12,
     },
     imageWrap: {
       width: '100%',
       aspectRatio: 4 / 3,
-      borderRadius: 12,
+      borderRadius: 14,
       overflow: 'hidden',
-      backgroundColor: theme.colors.surfaceSubtle,
+      backgroundColor: theme.colors.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -63,37 +63,64 @@ export function createStyles(theme: AppTheme) {
     imageLabel: {
       fontSize: FONT_SIZES.textSmall,
       lineHeight: 18,
-      fontWeight: '500',
-      color: theme.colors.textSecondary,
+      fontWeight: '600',
+      color: theme.colors.text,
     },
-    segmented: {
-      flex: 1,
-      minWidth: 0,
-      maxWidth: 210,
-    },
-    resultCard: {
+    toggleTrack: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 3,
+      gap: 2,
+      borderRadius: 999,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
       borderColor: theme.colors.border,
-      borderRadius: 16,
+    },
+    toggleOption: {
+      paddingVertical: 6,
+      paddingHorizontal: 14,
+      borderRadius: 999,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    toggleOptionActive: {
+      backgroundColor: theme.colors.accent,
+    },
+    toggleLabel: {
+      fontSize: FONT_SIZES.textSmall,
+      lineHeight: 18,
+      fontWeight: '500',
+      color: theme.colors.text,
+    },
+    toggleLabelActive: {
+      color: theme.colors.accentText,
+      fontWeight: '600',
+    },
+    resultCard: {
+      backgroundColor: theme.colors.surfaceSubtle,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      borderRadius: 20,
       padding: 16,
       gap: 14,
     },
     resultRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
+      gap: 14,
     },
-    resultIcon: {
-      width: 48,
-      height: 48,
-      borderRadius: 12,
+    resultIconBox: {
+      width: RESULT_BOX_SIZE,
+      height: RESULT_BOX_SIZE,
+      borderRadius: 16,
+      borderWidth: 1.5,
+      borderColor: theme.colors.success,
+      backgroundColor: theme.colors.surface,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: soft.naoVermifugar,
     },
-    resultIconVermifugar: {
-      backgroundColor: soft.vermifugar,
+    resultIconBoxVermifugar: {
+      borderColor: theme.colors.danger,
     },
     resultText: {
       flex: 1,
@@ -102,11 +129,11 @@ export function createStyles(theme: AppTheme) {
     resultLabel: {
       fontSize: FONT_SIZES.textSmall,
       lineHeight: 18,
-      color: theme.colors.textMuted,
+      color: theme.colors.textSecondary,
     },
     resultValue: {
-      fontSize: FONT_SIZES.headingSm,
-      lineHeight: 24,
+      fontSize: 24,
+      lineHeight: 30,
       fontWeight: '700',
       color: theme.colors.success,
     },
@@ -118,7 +145,7 @@ export function createStyles(theme: AppTheme) {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 8,
-      paddingTop: 10,
+      paddingTop: 12,
       borderTopWidth: 1,
       borderTopColor: theme.colors.border,
     },
@@ -145,7 +172,7 @@ export function createStyles(theme: AppTheme) {
       width: '100%',
       height: 8,
       borderRadius: 999,
-      backgroundColor: theme.colors.surfaceSubtle,
+      backgroundColor: theme.colors.surface,
       overflow: 'hidden',
     },
     confidenceFill: {
@@ -157,10 +184,10 @@ export function createStyles(theme: AppTheme) {
       backgroundColor: theme.colors.danger,
     },
     metaCard: {
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceSubtle,
       borderWidth: 1,
       borderColor: theme.colors.border,
-      borderRadius: 16,
+      borderRadius: 20,
       padding: 16,
       gap: 14,
     },
@@ -172,8 +199,8 @@ export function createStyles(theme: AppTheme) {
     metaTitle: {
       fontSize: FONT_SIZES.textMedium,
       lineHeight: 20,
-      fontWeight: '600',
-      color: theme.colors.accent,
+      fontWeight: '700',
+      color: theme.colors.text,
     },
     infoRow: {
       flexDirection: 'row',
@@ -196,6 +223,18 @@ export function createStyles(theme: AppTheme) {
       fontWeight: '600',
       color: theme.colors.text,
       textAlign: 'right',
+    },
+    speciesBlock: {
+      gap: 8,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border,
+    },
+    speciesSectionLabel: {
+      fontSize: FONT_SIZES.textSmall,
+      lineHeight: 18,
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
     },
     notesBlock: {
       gap: 4,

@@ -2,25 +2,27 @@ import { AlignLeftIcon } from '@solar-icons/react-native/linear/align-left';
 import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
 import { CloseCircleIcon } from '@solar-icons/react-native/linear/close-circle';
 import { GalleryIcon } from '@solar-icons/react-native/linear/gallery';
+import { Home2Icon } from '@solar-icons/react-native/linear/home-2';
 import { InboxIcon } from '@solar-icons/react-native/linear/inbox';
 import { ShieldCheckIcon } from '@solar-icons/react-native/linear/shield-check';
 import { ShieldWarningIcon } from '@solar-icons/react-native/linear/shield-warning';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStyles, useTheme } from 'tempest-react-native-sdk';
-import { AppBar, EmptyState, SegmentedControl, ThemedText } from 'tempest-react-native-sdk/ui';
+import { AppBar, Button, EmptyState, ThemedText } from 'tempest-react-native-sdk/ui';
 
 import { routes } from '@/core/constants';
 
+import { FamachaScale } from '../../components/FamachaScale';
+import { SpeciesCards } from '../../components/SpeciesCards';
 import { DETAIL_TEXTS } from '../../data';
 import {
   formatConfidence,
   formatDateTime,
   recommendationLabel,
-  speciesLabel,
 } from '../../format';
 import { getRecordById } from '../../records';
 import { createStyles } from './styles.module';
@@ -28,6 +30,11 @@ import { createStyles } from './styles.module';
 type ImageView = 'original' | 'crop';
 
 const SCROLL_BOTTOM_MIN_PADDING = 24;
+
+const IMAGE_VIEW_OPTIONS: readonly { value: ImageView; label: string }[] = [
+  { value: 'original', label: DETAIL_TEXTS.originalLabel },
+  { value: 'crop', label: DETAIL_TEXTS.cropLabel },
+];
 
 /**
  * Read-only analysis detail screen reached from history records (`/result/:id`).
@@ -37,11 +44,15 @@ export function AnalysisDetailScreen() {
   const styles = useStyles(createStyles);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
-  const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
-  const recordId = rawId ? decodeURIComponent(rawId) : undefined;
+  const recordId = Array.isArray(params.id) ? params.id[0] : params.id;
   const record = recordId ? getRecordById(recordId) : null;
 
   const [view, setView] = useState<ImageView>('original');
+
+  const selectedSpecies = useMemo(
+    () => (record ? new Set([record.species]) : new Set<never>()),
+    [record]
+  );
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) {
@@ -61,7 +72,7 @@ export function AnalysisDetailScreen() {
             title={DETAIL_TEXTS.notFoundTitle}
             description={DETAIL_TEXTS.notFoundDescription}
             actionLabel={DETAIL_TEXTS.backToHistoryLabel}
-            onAction={() => router.replace(routes.history)}
+            onAction={() => router.dismissTo(routes.history)}
           />
         </View>
       </View>
@@ -109,15 +120,34 @@ export function AnalysisDetailScreen() {
             <ThemedText style={styles.imageLabel}>
               {DETAIL_TEXTS.imageViewLabel}
             </ThemedText>
-            <SegmentedControl<ImageView>
-              value={view}
-              onChange={setView}
-              style={styles.segmented}
-              options={[
-                { value: 'original', label: DETAIL_TEXTS.originalLabel },
-                { value: 'crop', label: DETAIL_TEXTS.cropLabel },
-              ]}
-            />
+            <View
+              accessibilityRole="tablist"
+              accessibilityLabel={DETAIL_TEXTS.imageViewLabel}
+              style={styles.toggleTrack}>
+              {IMAGE_VIEW_OPTIONS.map((option) => {
+                const active = option.value === view;
+                return (
+                  <Pressable
+                    key={option.value}
+                    accessibilityRole="tab"
+                    accessibilityLabel={option.label}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setView(option.value)}
+                    style={[
+                      styles.toggleOption,
+                      active && styles.toggleOptionActive,
+                    ]}>
+                    <ThemedText
+                      style={[
+                        styles.toggleLabel,
+                        active && styles.toggleLabelActive,
+                      ]}>
+                      {option.label}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </View>
 
@@ -125,13 +155,13 @@ export function AnalysisDetailScreen() {
           <View style={styles.resultRow}>
             <View
               style={[
-                styles.resultIcon,
-                isVermifugar && styles.resultIconVermifugar,
+                styles.resultIconBox,
+                isVermifugar && styles.resultIconBoxVermifugar,
               ]}>
               {isVermifugar ? (
-                <CloseCircleIcon size={28} color={theme.colors.danger} />
+                <CloseCircleIcon size={30} color={theme.colors.danger} />
               ) : (
-                <CheckCircleIcon size={28} color={theme.colors.success} />
+                <CheckCircleIcon size={30} color={theme.colors.success} />
               )}
             </View>
             <View style={styles.resultText}>
@@ -196,24 +226,11 @@ export function AnalysisDetailScreen() {
             </ThemedText>
           </View>
 
-          <View style={styles.infoRow}>
-            <ThemedText style={styles.infoLabel}>
+          <View style={styles.speciesBlock}>
+            <ThemedText style={styles.speciesSectionLabel}>
               {DETAIL_TEXTS.speciesLabel}
             </ThemedText>
-            <ThemedText style={styles.infoValue}>
-              {speciesLabel(record.species)}
-            </ThemedText>
-          </View>
-
-          <View style={styles.infoRow}>
-            <ThemedText style={styles.infoLabel}>
-              {DETAIL_TEXTS.vetScoreLabel}
-            </ThemedText>
-            <ThemedText style={styles.infoValue}>
-              {record.vetScore !== null
-                ? DETAIL_TEXTS.vetScoreValue(record.vetScore)
-                : DETAIL_TEXTS.vetScorePending}
-            </ThemedText>
+            <SpeciesCards selected={selectedSpecies} />
           </View>
 
           <View style={styles.infoRow}>
@@ -233,7 +250,17 @@ export function AnalysisDetailScreen() {
               <ThemedText style={styles.notesValue}>{notes}</ThemedText>
             </View>
           ) : null}
+
+          <FamachaScale vetScore={record.vetScore} />
         </View>
+
+        <Button
+          label={DETAIL_TEXTS.backToHomeLabel}
+          variant="primary"
+          size="lg"
+          leftIcon={<Home2Icon size={18} color={theme.colors.accentText} />}
+          onPress={() => router.dismissTo(routes.home)}
+        />
       </ScrollView>
     </View>
   );
