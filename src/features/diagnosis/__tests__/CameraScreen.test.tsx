@@ -201,6 +201,61 @@ describe('CameraScreen', () => {
     });
   });
 
+  it('ignores resolved capture after closing the camera', async () => {
+    let resolveCapture!: (value: { uri: string; width: number; height: number }) => void;
+    mockTakePictureAsync.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCapture = resolve;
+        })
+    );
+
+    await renderCameraScreen();
+    await screen.findByTestId('mock-camera-view');
+
+    await act(async () => {
+      latestCameraProps?.onCameraReady?.();
+    });
+
+    await fireEvent.press(screen.getByLabelText('Capturar foto'));
+    await fireEvent.press(screen.getByLabelText('Fechar câmera'));
+
+    await act(async () => {
+      resolveCapture({ uri: 'file:///late.jpg', width: 1080, height: 1440 });
+    });
+
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/result');
+    expect(peekPhotoHandoff()).toBeNull();
+  });
+
+  it('ignores rejected capture and shows no toast after closing the camera', async () => {
+    let rejectCapture!: (reason?: unknown) => void;
+    mockTakePictureAsync.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectCapture = reject;
+        })
+    );
+
+    await renderCameraScreen();
+    await screen.findByTestId('mock-camera-view');
+
+    await act(async () => {
+      latestCameraProps?.onCameraReady?.();
+    });
+
+    await fireEvent.press(screen.getByLabelText('Capturar foto'));
+    await fireEvent.press(screen.getByLabelText('Fechar câmera'));
+
+    await act(async () => {
+      rejectCapture(new Error('late error'));
+    });
+
+    expect(
+      screen.queryByText('Não foi possível capturar a foto. Tente novamente.')
+    ).toBeNull();
+  });
+
   it('shows error toast and re-enables capture button when takePictureAsync rejects', async () => {
     mockTakePictureAsync.mockRejectedValue(new Error('capture failed'));
 

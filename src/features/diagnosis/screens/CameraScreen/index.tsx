@@ -40,6 +40,10 @@ export function CameraScreen() {
 
   const cameraRef = useRef<CameraView | null>(null);
   const capturingRef = useRef(false);
+  const captureSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+  const focusedRef = useRef(isFocused);
+  const closedRef = useRef(false);
 
   const [prevFocused, setPrevFocused] = useState(isFocused);
   const [isCameraReady, setIsCameraReady] = useState(false);
@@ -60,12 +64,27 @@ export function CameraScreen() {
   const frameSize = getCameraFrameSize(width, height);
 
   useEffect(() => {
-    if (!isFocused) {
-      capturingRef.current = false;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      captureSeqRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    focusedRef.current = isFocused;
+    if (isFocused) {
+      closedRef.current = false;
+      return;
     }
+    capturingRef.current = false;
+    captureSeqRef.current += 1;
   }, [isFocused]);
 
   const handleClose = useCallback(() => {
+    closedRef.current = true;
+    capturingRef.current = false;
+    captureSeqRef.current += 1;
     if (router.canGoBack()) {
       router.back();
       return;
@@ -99,9 +118,18 @@ export function CameraScreen() {
 
     capturingRef.current = true;
     setIsCapturing(true);
+    const captureSeq = ++captureSeqRef.current;
+    const isCaptureActive = () =>
+      mountedRef.current &&
+      focusedRef.current &&
+      !closedRef.current &&
+      captureSeqRef.current === captureSeq;
 
     try {
       const photo = await cameraRef.current.takePictureAsync({ quality: CAPTURE_QUALITY });
+      if (!isCaptureActive()) {
+        return;
+      }
       if (!photo?.uri) {
         throw new Error('Captured photo is missing URI');
       }
@@ -112,6 +140,9 @@ export function CameraScreen() {
       });
       router.replace(routes.result);
     } catch {
+      if (!isCaptureActive()) {
+        return;
+      }
       capturingRef.current = false;
       setIsCapturing(false);
       toast.error(CAMERA_TEXTS.captureError);
