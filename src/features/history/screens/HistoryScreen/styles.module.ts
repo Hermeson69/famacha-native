@@ -4,12 +4,21 @@ import type { AppTheme } from 'tempest-react-native-sdk';
 import { BOTTOM_TAB_INSET } from '@/core/constants';
 import { FONT_SIZES } from '@/styles';
 
-/** Styles for the history list screen, section headers, and empty state container. */
+/** Styles for the history list screen, left-aligned title, and day headings. */
 export function createStyles(theme: AppTheme) {
   return StyleSheet.create({
     page: {
       flex: 1,
       backgroundColor: theme.colors.background,
+    },
+    appBar: {
+      backgroundColor: theme.colors.background,
+    },
+    headerTitle: {
+      fontSize: FONT_SIZES.headingMd,
+      lineHeight: 28,
+      fontWeight: '700',
+      color: theme.colors.text,
     },
     listContent: {
       flexGrow: 1,
@@ -17,7 +26,7 @@ export function createStyles(theme: AppTheme) {
     },
     sectionHeader: {
       paddingHorizontal: 16,
-      paddingTop: 4,
+      paddingTop: 6,
       paddingBottom: 10,
       backgroundColor: theme.colors.background,
     },
@@ -25,6 +34,8 @@ export function createStyles(theme: AppTheme) {
       fontSize: FONT_SIZES.textSmall,
       lineHeight: 18,
       fontWeight: '700',
+      letterSpacing: 0.8,
+      textTransform: 'uppercase',
       color: theme.colors.accent,
     },
     itemWrap: {

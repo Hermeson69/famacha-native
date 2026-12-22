@@ -23,10 +23,10 @@ jest.mock('expo-router', () => ({
 const SAMPLE_RECORDS: AnalysisRecord[] = [
   {
     id: 'rec-ovino',
-    createdAt: new Date(2026, 11, 22, 10, 0).getTime(),
+    createdAt: new Date(2026, 11, 10, 14, 0).getTime(),
     imageOriginalUri: null,
     imageCropUri: null,
-    classification: { recommendation: 'vermifugar', confidence: 0.94 },
+    classification: { recommendation: 'vermifugar', confidence: 0.9999 },
     animalId: 'OV-101',
     species: 'ovino',
     vetScore: 4,
@@ -34,10 +34,10 @@ const SAMPLE_RECORDS: AnalysisRecord[] = [
   },
   {
     id: 'rec-caprino',
-    createdAt: new Date(2026, 11, 22, 9, 0).getTime(),
+    createdAt: new Date(2026, 11, 18, 9, 0).getTime(),
     imageOriginalUri: null,
     imageCropUri: null,
-    classification: { recommendation: 'nao_vermifugar', confidence: 0.97 },
+    classification: { recommendation: 'nao_vermifugar', confidence: 0.974 },
     animalId: 'CP-202',
     species: 'caprino',
     vetScore: null,
@@ -55,73 +55,101 @@ describe('HistoryScreen', () => {
     jest.restoreAllMocks();
   });
 
-  it('opens Filtrar Histórico sheet and keeps list unchanged until Aplicar Filtros', async () => {
+  it('renders cards with truncated integer confidence', async () => {
     await renderWithTempestProviders(<HistoryScreen />);
 
-    expect(screen.getByText('ID: #OV-101')).toBeOnTheScreen();
-    expect(screen.getByText('ID: #CP-202')).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
-    expect(await screen.findByText('Filtrar Histórico')).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Caprino' }));
-    // Still shows ovino before applying
-    expect(screen.getByText('ID: #OV-101')).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByText('Aplicar Filtros'));
-
-    expect(screen.queryByText('ID: #OV-101')).toBeNull();
-    expect(screen.getByText('ID: #CP-202')).toBeOnTheScreen();
-    expect(
-      within(screen.getByLabelText('Filtrar histórico')).getByText('1')
-    ).toBeOnTheScreen();
+    expect(screen.getByText('OV-101')).toBeOnTheScreen();
+    expect(screen.getByText('99%')).toBeOnTheScreen();
+    expect(screen.getByText('97%')).toBeOnTheScreen();
   });
 
-  it('discards draft when closing the sheet without applying', async () => {
+  it('shows Sem Identificação when the record has no animal id', async () => {
+    jest
+      .spyOn(recordsModule, 'getRecords')
+      .mockReturnValue([{ ...SAMPLE_RECORDS[0], animalId: '' }]);
+    await renderWithTempestProviders(<HistoryScreen />);
+
+    expect(screen.getByText('Sem Identificação')).toBeOnTheScreen();
+  });
+
+  it('keeps the list until Aplicar Filtros and then filters by the chosen period', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 22, 12, 0), doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      await renderWithTempestProviders(<HistoryScreen />);
+      await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
+      await fireEvent.press(screen.getByLabelText('De'));
+      await fireEvent.press(screen.getByRole('button', { name: /15 de dezembro de 2026/i }));
+      expect(screen.getByText('OV-101')).toBeOnTheScreen();
+
+      await fireEvent.press(screen.getByText('Aplicar Filtros'));
+      expect(screen.queryByText('OV-101')).toBeNull();
+      expect(screen.getByText('CP-202')).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('combines Recommendation options (OR within group, AND across groups) and counts as 1 active filter', async () => {
     await renderWithTempestProviders(<HistoryScreen />);
 
     await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
     await screen.findByText('Filtrar Histórico');
 
-    const caprinoButton = screen.getByRole('button', { name: 'Caprino' });
-    await fireEvent.press(caprinoButton);
-    expect(caprinoButton).toBeSelected();
+    await fireEvent.press(screen.getByRole('button', { name: 'Vermifugar' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Validados' }));
+    await fireEvent.press(screen.getByText('Aplicar Filtros'));
 
-    await fireEvent.press(screen.getByLabelText('Fechar'));
-
-    await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
-    expect(await screen.findByRole('button', { name: 'Caprino' })).not.toBeSelected();
-    expect(screen.getByText('ID: #OV-101')).toBeOnTheScreen();
+    expect(screen.getByText('OV-101')).toBeOnTheScreen();
+    expect(screen.queryByText('CP-202')).toBeNull();
+    expect(
+      within(screen.getByLabelText('Filtrar histórico')).getByText('1')
+    ).toBeOnTheScreen();
   });
 
-  it('clears only the draft when pressing Limpar', async () => {
+  it('resets only the draft on Redefinir and Limpar without affecting the list until applying', async () => {
     await renderWithTempestProviders(<HistoryScreen />);
 
     await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
     await fireEvent.press(screen.getByRole('button', { name: 'Caprino' }));
     await fireEvent.press(screen.getByText('Aplicar Filtros'));
-    expect(screen.queryByText('ID: #OV-101')).toBeNull();
+    expect(screen.queryByText('OV-101')).toBeNull();
 
+    // Limpar resets draft only
+    await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
+    expect(await screen.findByRole('button', { name: 'Caprino' })).toBeSelected();
+    await fireEvent.press(screen.getByText('Limpar'));
+    expect(screen.getByRole('button', { name: 'Caprino' })).not.toBeSelected();
+    expect(screen.queryByText('OV-101')).toBeNull();
+
+    // Closing discards Limpar and restores applied Caprino
+    await fireEvent.press(screen.getByLabelText('Fechar'));
     await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
     expect(await screen.findByRole('button', { name: 'Caprino' })).toBeSelected();
 
-    await fireEvent.press(screen.getByText('Limpar'));
+    // Redefinir resets draft only until Aplicar Filtros
+    await fireEvent.press(screen.getByText('Redefinir'));
     expect(screen.getByRole('button', { name: 'Caprino' })).not.toBeSelected();
-    // Applied filter stays active until Aplicar Filtros
-    expect(screen.queryByText('ID: #OV-101')).toBeNull();
+    expect(screen.queryByText('OV-101')).toBeNull();
+
+    await fireEvent.press(screen.getByText('Aplicar Filtros'));
+    expect(screen.getByText('OV-101')).toBeOnTheScreen();
   });
 
   it('filters the list with quick chips and search input', async () => {
     await renderWithTempestProviders(<HistoryScreen />);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Vermifugar' }));
-    expect(screen.getByText('ID: #OV-101')).toBeOnTheScreen();
-    expect(screen.queryByText('ID: #CP-202')).toBeNull();
+    const level4 = screen.getByRole('button', { name: 'FAMACHA 4' });
+    await fireEvent.press(level4);
+    expect(level4).toBeSelected();
+    expect(screen.getByText('OV-101')).toBeOnTheScreen();
+    expect(screen.queryByText('CP-202')).toBeNull();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Todos' }));
+    // Pressing the active level again shows every record.
+    await fireEvent.press(level4);
+    expect(screen.getByText('CP-202')).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByLabelText('Buscar histórico'), 'cp-202');
-    expect(screen.queryByText('ID: #OV-101')).toBeNull();
-    expect(screen.getByText('ID: #CP-202')).toBeOnTheScreen();
+    expect(screen.queryByText('OV-101')).toBeNull();
+    expect(screen.getByText('CP-202')).toBeOnTheScreen();
   });
 
   it('shows empty states for no records vs no matching filter', async () => {
@@ -145,7 +173,7 @@ describe('HistoryScreen', () => {
   it('navigates to /result/<id> when pressing a record card', async () => {
     await renderWithTempestProviders(<HistoryScreen />);
 
-    await fireEvent.press(screen.getByText('ID: #OV-101'));
+    await fireEvent.press(screen.getByText('OV-101'));
 
     expect(mockRouter.push).toHaveBeenCalledWith('/result/rec-ovino');
   });

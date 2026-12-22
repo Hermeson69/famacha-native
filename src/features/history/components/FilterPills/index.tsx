@@ -1,10 +1,11 @@
-import { Pressable, ScrollView, View } from 'react-native';
-import { type AppTheme, useStyles, useTheme } from 'tempest-react-native-sdk';
+import { WaterdropIcon } from '@solar-icons/react-native/bold/waterdrop';
+import { Pressable, ScrollView } from 'react-native';
+import { useStyles } from 'tempest-react-native-sdk';
 import { ThemedText } from 'tempest-react-native-sdk/ui';
 
-import { SOFT_COLORS } from '@/styles';
-
-import { FILTER_OPTIONS, type FilterTone, type FilterValue } from '../../filters';
+import { FAMACHA_LEVELS, type FilterValue } from '../../filters';
+import { famachaColor } from '../../famachaColor';
+import { HISTORY_TEXTS } from '../../data';
 import { createStyles } from './styles.module';
 
 type FilterPillsProps = {
@@ -12,27 +13,11 @@ type FilterPillsProps = {
   onChange: (next: FilterValue) => void;
 };
 
-function toneColors(theme: AppTheme, tone: FilterTone): { dot: string; soft: string } {
-  const soft = SOFT_COLORS[theme.mode];
-  switch (tone) {
-    case 'danger':
-      return { dot: theme.colors.danger, soft: soft.vermifugar };
-    case 'success':
-      return { dot: theme.colors.success, soft: soft.naoVermifugar };
-    case 'info':
-      return { dot: theme.colors.info, soft: soft.info };
-    case 'warning':
-      return { dot: theme.colors.warning, soft: soft.accent };
-    case 'neutral':
-      return { dot: theme.colors.textMuted, soft: theme.colors.surfaceSubtle };
-  }
-}
-
 /**
- * Horizontal scrollable quick-filter chips above the history list.
+ * FAMACHA 1-5 quick filters above the history list. Pressing the active level
+ * again clears it.
  */
 export function FilterPills({ value, onChange }: FilterPillsProps) {
-  const theme = useTheme();
   const styles = useStyles(createStyles);
 
   return (
@@ -40,23 +25,20 @@ export function FilterPills({ value, onChange }: FilterPillsProps) {
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}>
-      {FILTER_OPTIONS.map((option) => {
-        const active = option.value === value;
-        const colors = toneColors(theme, option.tone);
+      {FAMACHA_LEVELS.map((level) => {
+        const active = level === value;
+        const label = HISTORY_TEXTS.famachaLevel(level);
         return (
           <Pressable
-            key={option.value}
+            key={level}
             accessibilityRole="button"
-            accessibilityLabel={option.label}
+            accessibilityLabel={label}
             accessibilityState={{ selected: active }}
-            onPress={() => onChange(option.value)}
-            style={[
-              styles.pill,
-              active && { backgroundColor: colors.soft, borderColor: colors.dot },
-            ]}>
-            <View style={[styles.dot, { backgroundColor: colors.dot }]} />
+            onPress={() => onChange(active ? null : level)}
+            style={[styles.pill, active && styles.pillActive]}>
+            <WaterdropIcon size={16} color={famachaColor(level)} />
             <ThemedText style={[styles.label, active && styles.labelActive]}>
-              {option.label}
+              {label}
             </ThemedText>
           </Pressable>
         );

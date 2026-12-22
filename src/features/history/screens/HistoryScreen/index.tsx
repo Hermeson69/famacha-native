@@ -12,11 +12,9 @@ import { FilterPills } from '../../components/FilterPills';
 import { FilterSheet } from '../../components/FilterSheet';
 import { RecordCard } from '../../components/RecordCard';
 import { SearchToolbar } from '../../components/SearchToolbar';
-import { StatsGrid } from '../../components/StatsGrid';
 import { HISTORY_TEXTS } from '../../data';
 import {
   type AdvancedFilter,
-  buildStats,
   countActiveAdvanced,
   emptyAdvancedFilter,
   filterRecords,
@@ -33,21 +31,20 @@ type HistorySection = {
 };
 
 /**
- * History screen: summary stats, search toolbar, quick filter chips,
- * advanced filter bottom sheet, and day-grouped record list.
+ * History screen: left-aligned title, search bar ending in the filter button,
+ * FAMACHA level chips, advanced filter bottom sheet, and day-grouped cards.
  */
 export function HistoryScreen() {
   const theme = useTheme();
   const styles = useStyles(createStyles);
 
   const records = useMemo(() => getRecords(), []);
-  const [filter, setFilter] = useState<FilterValue>('todos');
+  const [filter, setFilter] = useState<FilterValue>(null);
   const [query, setQuery] = useState('');
   const advanced = useDraftFilters<AdvancedFilter>(emptyAdvancedFilter());
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const advancedActiveCount = countActiveAdvanced(advanced.applied);
-  const stats = useMemo(() => buildStats(records), [records]);
   const filtered = useMemo(
     () => filterRecords(records, filter, advanced.applied, query),
     [records, filter, advanced.applied, query]
@@ -59,7 +56,6 @@ export function HistoryScreen() {
 
   const header = (
     <View>
-      {records.length > 0 ? <StatsGrid stats={stats} /> : null}
       <SearchToolbar
         query={query}
         onQueryChange={setQuery}
@@ -72,7 +68,15 @@ export function HistoryScreen() {
 
   return (
     <View style={styles.page}>
-      <AppBar title={HISTORY_TEXTS.appBarTitle} centered />
+      <AppBar
+        bordered={false}
+        style={styles.appBar}
+        title={
+          <ThemedText accessibilityRole="header" style={styles.headerTitle}>
+            {HISTORY_TEXTS.appBarTitle}
+          </ThemedText>
+        }
+      />
 
       <SectionList
         sections={sections}

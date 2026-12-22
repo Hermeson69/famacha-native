@@ -1,33 +1,12 @@
-import type { Species } from '../types';
+import type { FamachaRecommendation, Species, VetScore } from '../types';
 
-export type FilterValue =
-  | 'todos'
-  | 'vermifugar'
-  | 'nao_vermifugar'
-  | 'validados'
-  | 'pendentes';
+/** Quick filter: one FAMACHA level, or `null` for every record. */
+export type FilterValue = VetScore | null;
 
-/**
- * Colour family of a quick-filter chip.
- */
-export type FilterTone = 'neutral' | 'danger' | 'success' | 'info' | 'warning';
+export type ValidationFilter = 'validados' | 'pendentes';
 
-export interface FilterOption {
-  value: FilterValue;
-  label: string;
-  tone: FilterTone;
-}
-
-/**
- * Quick-filter chips shown above the history list.
- */
-export const FILTER_OPTIONS: readonly FilterOption[] = [
-  { value: 'todos', label: 'Todos', tone: 'neutral' },
-  { value: 'vermifugar', label: 'Vermifugar', tone: 'danger' },
-  { value: 'nao_vermifugar', label: 'Não Vermifugar', tone: 'success' },
-  { value: 'validados', label: 'Validados', tone: 'info' },
-  { value: 'pendentes', label: 'Pendentes', tone: 'warning' },
-];
+/** Levels offered by the quick-filter chips above the history list. */
+export const FAMACHA_LEVELS: readonly VetScore[] = [1, 2, 3, 4, 5];
 
 /**
  * Advanced filter state matching the bottom-sheet filter controls.
@@ -37,21 +16,10 @@ export interface AdvancedFilter {
   dateStart: string | null;
   /** ISO `yyyy-MM-dd` upper bound (inclusive — full day). `null` = open. */
   dateEnd: string | null;
+  /** Selected recommendation filters (OR within this group). */
+  recommendations: ReadonlySet<FamachaRecommendation>;
+  /** Selected analyst-validation filters (OR within this group). */
+  validationStatuses: ReadonlySet<ValidationFilter>;
   /** When non-empty, keep only records whose species is in this set. */
   species: ReadonlySet<Species>;
-  /** Minimum classification confidence (0..1). 0 = no minimum. */
-  minConfidence: number;
 }
-
-export interface HistoryStats {
-  total: number;
-  vermifugar: number;
-  naoVermifugar: number;
-  validated: number;
-}
-
-/**
- * Confidence-comparison tolerance so the 100% slider step keeps scores that
- * round to 100% (>= 99.9%).
- */
-export const CONFIDENCE_EPSILON = 0.001;

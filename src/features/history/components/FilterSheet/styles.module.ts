@@ -3,24 +3,34 @@ import type { AppTheme } from 'tempest-react-native-sdk';
 
 import { FONT_SIZES, SOFT_COLORS } from '@/styles';
 
-/** Mirrors the filter bottom-sheet sections and footer layout of the PWA. */
+/** Filter bottom-sheet section dividers, recommendation pills, and themed footer. */
 export function createStyles(theme: AppTheme) {
   const primarySoft = SOFT_COLORS[theme.mode].primary;
 
   return StyleSheet.create({
+    resetLabel: {
+      fontSize: FONT_SIZES.textSmall,
+      lineHeight: 18,
+      fontWeight: '600',
+      color: theme.colors.accent,
+    },
+    resetPressed: {
+      opacity: 0.7,
+    },
     body: {
-      gap: 22,
       paddingTop: 6,
       paddingBottom: 8,
     },
     section: {
-      gap: 10,
+      gap: 12,
+      paddingVertical: 16,
     },
-    legendRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
+    sectionFirst: {
+      paddingTop: 4,
+    },
+    sectionDivider: {
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
     },
     legend: {
       fontSize: FONT_SIZES.textMedium,
@@ -28,62 +38,34 @@ export function createStyles(theme: AppTheme) {
       fontWeight: '700',
       color: theme.colors.text,
     },
-    legendBadge: {
-      paddingVertical: 4,
-      paddingHorizontal: 10,
-      borderRadius: 999,
-      backgroundColor: primarySoft,
-    },
-    legendBadgeText: {
-      fontSize: FONT_SIZES.textSmall,
-      lineHeight: 16,
-      fontWeight: '600',
-      color: theme.colors.accent,
-    },
-    dateRow: {
-      flexDirection: 'row',
-      gap: 10,
-    },
-    dateField: {
-      flex: 1,
-      minWidth: 0,
-    },
-    speciesRow: {
+    pillsGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 10,
     },
-    speciesPill: {
+    recPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
       paddingVertical: 10,
-      paddingHorizontal: 18,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+      backgroundColor: theme.colors.surfaceSubtle,
+      borderWidth: 1.5,
+      borderColor: 'transparent',
     },
-    speciesPillActive: {
+    recPillActive: {
       borderColor: theme.colors.accent,
       backgroundColor: primarySoft,
     },
-    speciesLabel: {
+    recLabel: {
       fontSize: FONT_SIZES.textSmall,
       lineHeight: 18,
-      fontWeight: '500',
+      fontWeight: '600',
       color: theme.colors.text,
     },
-    speciesLabelActive: {
+    recLabelActive: {
       color: theme.colors.accent,
-      fontWeight: '700',
-    },
-    sliderTicks: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      paddingHorizontal: 2,
-    },
-    tickText: {
-      fontSize: FONT_SIZES.textXs,
-      lineHeight: 16,
-      color: theme.colors.textMuted,
     },
     footer: {
       flexDirection: 'row',
@@ -91,6 +73,7 @@ export function createStyles(theme: AppTheme) {
     },
     clearButton: {
       flex: 1,
+      borderColor: theme.colors.accent,
     },
     applyButton: {
       flex: 2,

@@ -5,7 +5,7 @@ import { FONT_SIZES, SOFT_COLORS } from '@/styles';
 
 const THUMB_SIZE = 64;
 
-/** Mirrors `.card`, `.thumb`, `.cardBody`, `.badge`, `.cardMeta` of the PWA. */
+/** History list card styles matching the original app (radius 16, padding 12). */
 export function createStyles(theme: AppTheme) {
   const soft = SOFT_COLORS[theme.mode];
 
@@ -14,11 +14,11 @@ export function createStyles(theme: AppTheme) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      padding: 10,
+      padding: 12,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
       borderColor: theme.colors.border,
-      borderRadius: 12,
+      borderRadius: 16,
     },
     cardPressed: {
       backgroundColor: theme.colors.surfaceSubtle,
@@ -39,16 +39,13 @@ export function createStyles(theme: AppTheme) {
     body: {
       flex: 1,
       minWidth: 0,
-      gap: 4,
+      gap: 5,
     },
     idText: {
       fontSize: FONT_SIZES.textMedium,
       lineHeight: 20,
-      fontWeight: '500',
-      color: theme.colors.text,
-    },
-    idStrong: {
       fontWeight: '700',
+      color: theme.colors.text,
     },
     meta: {
       flexDirection: 'row',
@@ -57,15 +54,18 @@ export function createStyles(theme: AppTheme) {
       gap: 8,
     },
     badge: {
-      paddingVertical: 2,
-      paddingHorizontal: 10,
-      borderRadius: 999,
+      paddingVertical: 3,
+      paddingHorizontal: 9,
+      borderRadius: 6,
+      borderWidth: 1,
     },
     badgeVermifugar: {
       backgroundColor: soft.vermifugar,
+      borderColor: theme.colors.danger,
     },
     badgeNaoVermifugar: {
       backgroundColor: soft.naoVermifugar,
+      borderColor: theme.colors.success,
     },
     badgeText: {
       fontSize: FONT_SIZES.textTiny,
@@ -88,20 +88,11 @@ export function createStyles(theme: AppTheme) {
       alignItems: 'center',
       gap: 3,
     },
-    validatedBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 3,
-      paddingVertical: 1,
-      paddingHorizontal: 8,
-      borderRadius: 999,
-      backgroundColor: soft.primary,
-    },
-    validatedText: {
-      fontSize: FONT_SIZES.textTiny,
-      lineHeight: 15,
+    confidenceText: {
+      fontSize: FONT_SIZES.textXs,
+      lineHeight: 16,
       fontWeight: '600',
-      color: theme.colors.accent,
+      color: theme.colors.text,
     },
     dateWrap: {
       flexDirection: 'row',

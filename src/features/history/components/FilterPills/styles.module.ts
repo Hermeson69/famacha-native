@@ -3,7 +3,7 @@ import type { AppTheme } from 'tempest-react-native-sdk';
 
 import { FONT_SIZES } from '@/styles';
 
-/** Mirrors `FilterPills/styles.module.css` of the PWA. */
+/** Horizontal quick-filter pill chips with a level-coloured drop. */
 export function createStyles(theme: AppTheme) {
   return StyleSheet.create({
     row: {
@@ -13,29 +13,28 @@ export function createStyles(theme: AppTheme) {
     },
     pill: {
       flexDirection: 'row',
+      gap: 10,
       alignItems: 'center',
-      gap: 8,
+      justifyContent: 'center',
       paddingVertical: 8,
-      paddingLeft: 12,
-      paddingRight: 16,
+      paddingHorizontal: 16,
       borderRadius: 999,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.textMuted,
     },
-    dot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
+    pillActive: {
+      backgroundColor: theme.colors.accentTint,
+      borderColor: theme.colors.accent,
     },
     label: {
       fontSize: FONT_SIZES.textSmall,
       lineHeight: 18,
       fontWeight: '500',
-      color: theme.colors.textSecondary,
+      color: theme.colors.text,
     },
     labelActive: {
-      color: theme.colors.text,
+      color: theme.colors.accent,
       fontWeight: '600',
     },
   });

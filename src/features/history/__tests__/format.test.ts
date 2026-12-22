@@ -8,8 +8,9 @@ import {
 } from '../format';
 
 describe('history formatting', () => {
-  it('truncates confidence without rounding 0.99996 up to 100%', () => {
+  it('truncates confidence without rounding up', () => {
     expect(formatConfidence(0.99996)).toBe('99,99%');
+    expect(formatConfidence(0.9999, 0)).toBe('99%');
     expect(formatConfidence(Number.NaN)).toBe('—');
   });
 

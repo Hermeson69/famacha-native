@@ -1,16 +1,12 @@
 export {
   type AdvancedFilter,
-  CONFIDENCE_EPSILON,
-  FILTER_OPTIONS,
-  type FilterOption,
-  type FilterTone,
+  FAMACHA_LEVELS,
   type FilterValue,
-  type HistoryStats,
+  type ValidationFilter,
 } from './data';
 export {
   applyAdvancedFilter,
   applyFilter,
-  buildStats,
   countActiveAdvanced,
   emptyAdvancedFilter,
   filterRecords,

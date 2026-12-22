@@ -1,13 +1,23 @@
+import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
+import { ClipboardCheckIcon } from '@solar-icons/react-native/linear/clipboard-check';
 import { FilterIcon } from '@solar-icons/react-native/linear/filter';
+import { ShieldCheckIcon } from '@solar-icons/react-native/linear/shield-check';
+import { ShieldWarningIcon } from '@solar-icons/react-native/linear/shield-warning';
 import { Pressable, View } from 'react-native';
 import { useStyles, useTheme } from 'tempest-react-native-sdk';
 import { BottomSheet } from 'tempest-react-native-sdk/animated';
 import type { UseDraftFiltersResult } from 'tempest-react-native-sdk/hooks';
-import { Button, DatePicker, Slider, ThemedText } from 'tempest-react-native-sdk/ui';
+import { Button, ThemedText } from 'tempest-react-native-sdk/ui';
 
 import { HISTORY_TEXTS } from '../../data';
-import { type AdvancedFilter, emptyAdvancedFilter } from '../../filters';
-import type { Species } from '../../types';
+import {
+  type AdvancedFilter,
+  emptyAdvancedFilter,
+  type ValidationFilter,
+} from '../../filters';
+import type { FamachaRecommendation, Species } from '../../types';
+import { PeriodFields } from '../PeriodFields';
+import { SpeciesCards } from '../SpeciesCards';
 import { createStyles } from './styles.module';
 
 type FilterSheetProps = {
@@ -16,14 +26,47 @@ type FilterSheetProps = {
   onClose: () => void;
 };
 
+function RecommendationIcon({
+  value,
+  color,
+}: {
+  value: FamachaRecommendation | ValidationFilter;
+  color: string;
+}) {
+  switch (value) {
+    case 'validados':
+      return <ClipboardCheckIcon size={16} color={color} />;
+    case 'vermifugar':
+      return <ShieldWarningIcon size={16} color={color} />;
+    case 'nao_vermifugar':
+      return <CheckCircleIcon size={16} color={color} />;
+    case 'pendentes':
+      return <ShieldCheckIcon size={16} color={color} />;
+  }
+}
+
 /**
- * Bottom sheet for advanced history filtering (period, species, min confidence).
- * Closing without applying discards draft changes; "Limpar" resets only the draft.
+ * Bottom sheet for advanced history filtering (period, recommendation
+ * groups, and animal species). Closing without applying discards draft edits.
  */
 export function FilterSheet({ open, filters, onClose }: FilterSheetProps) {
   const theme = useTheme();
   const styles = useStyles(createStyles);
   const { draft, set, apply, discard } = filters;
+
+  const toggleRecommendation = (value: FamachaRecommendation) => {
+    const next = new Set(draft.recommendations);
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    set({ recommendations: next });
+  };
+
+  const toggleValidation = (value: ValidationFilter) => {
+    const next = new Set(draft.validationStatuses);
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    set({ validationStatuses: next });
+  };
 
   const toggleSpecies = (species: Species) => {
     const next = new Set(draft.species);
@@ -42,19 +85,29 @@ export function FilterSheet({ open, filters, onClose }: FilterSheetProps) {
     onClose();
   };
 
-  const pct = Math.round(draft.minConfidence * 100);
-
   return (
     <BottomSheet
       visible={open}
       title={HISTORY_TEXTS.filterSheet.title}
       onClose={handleClose}
       scrollable
+      headerRight={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={HISTORY_TEXTS.filterSheet.resetLabel}
+          hitSlop={6}
+          onPress={() => set(emptyAdvancedFilter())}
+          style={({ pressed }) => [pressed && styles.resetPressed]}>
+          <ThemedText style={styles.resetLabel}>
+            {HISTORY_TEXTS.filterSheet.resetLabel}
+          </ThemedText>
+        </Pressable>
+      }
       footer={
         <View style={styles.footer}>
           <Button
             label={HISTORY_TEXTS.filterSheet.clearLabel}
-            variant="secondary"
+            variant="ghost"
             onPress={() => set(emptyAdvancedFilter())}
             style={styles.clearButton}
           />
@@ -68,45 +121,45 @@ export function FilterSheet({ open, filters, onClose }: FilterSheetProps) {
         </View>
       }>
       <View style={styles.body}>
-        <View style={styles.section}>
+        <View style={[styles.section, styles.sectionFirst, styles.sectionDivider]}>
           <ThemedText style={styles.legend}>
             {HISTORY_TEXTS.filterSheet.periodLabel}
           </ThemedText>
-          <View style={styles.dateRow}>
-            <DatePicker
-              label={HISTORY_TEXTS.filterSheet.fromLabel}
-              value={draft.dateStart ?? ''}
-              max={draft.dateEnd ?? undefined}
-              onChange={(value) => set({ dateStart: value || null })}
-              wrapperStyle={styles.dateField}
-            />
-            <DatePicker
-              label={HISTORY_TEXTS.filterSheet.toLabel}
-              value={draft.dateEnd ?? ''}
-              min={draft.dateStart ?? undefined}
-              onChange={(value) => set({ dateEnd: value || null })}
-              wrapperStyle={styles.dateField}
-            />
-          </View>
+          <PeriodFields
+            dateStart={draft.dateStart}
+            dateEnd={draft.dateEnd}
+            onChange={set}
+          />
         </View>
 
-        <View style={styles.section}>
+        <View style={[styles.section, styles.sectionDivider]}>
           <ThemedText style={styles.legend}>
-            {HISTORY_TEXTS.filterSheet.speciesLabel}
+            {HISTORY_TEXTS.filterSheet.recommendationLabel}
           </ThemedText>
-          <View style={styles.speciesRow}>
-            {HISTORY_TEXTS.speciesOptions.map((option) => {
-              const active = draft.species.has(option.value);
+          <View style={styles.pillsGrid}>
+            {HISTORY_TEXTS.recommendationOptions.map((option) => {
+              const active =
+                option.kind === 'recommendation'
+                  ? draft.recommendations.has(option.value)
+                  : draft.validationStatuses.has(option.value);
+              const iconColor = active ? theme.colors.accent : theme.colors.text;
+
               return (
                 <Pressable
                   key={option.value}
                   accessibilityRole="button"
                   accessibilityLabel={option.label}
                   accessibilityState={{ selected: active }}
-                  onPress={() => toggleSpecies(option.value)}
-                  style={[styles.speciesPill, active && styles.speciesPillActive]}>
-                  <ThemedText
-                    style={[styles.speciesLabel, active && styles.speciesLabelActive]}>
+                  onPress={() => {
+                    if (option.kind === 'recommendation') {
+                      toggleRecommendation(option.value);
+                    } else {
+                      toggleValidation(option.value);
+                    }
+                  }}
+                  style={[styles.recPill, active && styles.recPillActive]}>
+                  <RecommendationIcon value={option.value} color={iconColor} />
+                  <ThemedText style={[styles.recLabel, active && styles.recLabelActive]}>
                     {option.label}
                   </ThemedText>
                 </Pressable>
@@ -116,27 +169,10 @@ export function FilterSheet({ open, filters, onClose }: FilterSheetProps) {
         </View>
 
         <View style={styles.section}>
-          <View style={styles.legendRow}>
-            <ThemedText style={styles.legend}>
-              {HISTORY_TEXTS.filterSheet.minConfidenceLabel}
-            </ThemedText>
-            <View style={styles.legendBadge}>
-              <ThemedText style={styles.legendBadgeText}>{`${pct}%`}</ThemedText>
-            </View>
-          </View>
-          <Slider
-            aria-label={HISTORY_TEXTS.filterSheet.minConfidenceLabel}
-            min={0}
-            max={1}
-            step={0.05}
-            value={draft.minConfidence}
-            onChange={(next) => set({ minConfidence: next })}
-          />
-          <View style={styles.sliderTicks}>
-            <ThemedText style={styles.tickText}>0%</ThemedText>
-            <ThemedText style={styles.tickText}>50%</ThemedText>
-            <ThemedText style={styles.tickText}>100%</ThemedText>
-          </View>
+          <ThemedText style={styles.legend}>
+            {HISTORY_TEXTS.filterSheet.speciesLabel}
+          </ThemedText>
+          <SpeciesCards selected={draft.species} onToggle={toggleSpecies} />
         </View>
       </View>
     </BottomSheet>

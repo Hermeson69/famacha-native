@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from '@jest/globals';
 import {
   countActiveAdvanced,
   emptyAdvancedFilter,
-  FILTER_OPTIONS,
+  FAMACHA_LEVELS,
   filterRecords,
   groupByDay,
 } from '../filters';
@@ -32,17 +32,11 @@ describe('history filters', () => {
     (globalThis as { __DEV__?: boolean }).__DEV__ = originalDev;
   });
 
-  it('defines the 5 quick-filter chip options', () => {
-    expect(FILTER_OPTIONS.map((option) => option.value)).toEqual([
-      'todos',
-      'vermifugar',
-      'nao_vermifugar',
-      'validados',
-      'pendentes',
-    ]);
+  it('offers the five FAMACHA levels as quick filters', () => {
+    expect(FAMACHA_LEVELS).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it('filters by quick chip and case-insensitive animalId / notes query', () => {
+  it('filters by FAMACHA level and case-insensitive animalId / notes query', () => {
     const records = [
       makeRecord({
         id: '1',
@@ -66,84 +60,131 @@ describe('history filters', () => {
       }),
     ];
 
-    expect(filterRecords(records, 'vermifugar', emptyAdvancedFilter(), '')).toHaveLength(2);
-    expect(filterRecords(records, 'validados', emptyAdvancedFilter(), '')).toHaveLength(1);
-    expect(filterRecords(records, 'pendentes', emptyAdvancedFilter(), '')).toHaveLength(2);
+    expect(filterRecords(records, 2, emptyAdvancedFilter(), '').map((r) => r.id)).toEqual(['2']);
+    expect(filterRecords(records, 5, emptyAdvancedFilter(), '')).toHaveLength(0);
 
-    const byId = filterRecords(records, 'todos', emptyAdvancedFilter(), 'cap-303');
+    const byId = filterRecords(records, null, emptyAdvancedFilter(), 'cap-303');
     expect(byId.map((r) => r.id)).toEqual(['3']);
 
-    const byNotes = filterRecords(records, 'todos', emptyAdvancedFilter(), 'norte');
+    const byNotes = filterRecords(records, null, emptyAdvancedFilter(), 'norte');
     expect(byNotes.map((r) => r.id)).toEqual(['1', '3']);
   });
 
-  it('filters by species and minimum confidence (100% accepts 0.9995)', () => {
+  it('combines recommendation options with OR within groups and AND across groups', () => {
     const records = [
       makeRecord({
-        id: '1',
-        species: 'ovino',
-        classification: { recommendation: 'nao_vermifugar', confidence: 0.9995 },
+        id: 'v-val',
+        classification: { recommendation: 'vermifugar', confidence: 0.9 },
+        vetScore: 4,
       }),
       makeRecord({
-        id: '2',
-        species: 'caprino',
-        classification: { recommendation: 'vermifugar', confidence: 0.9995 },
+        id: 'v-pen',
+        classification: { recommendation: 'vermifugar', confidence: 0.9 },
+        vetScore: null,
       }),
       makeRecord({
-        id: '3',
-        species: 'caprino',
-        classification: { recommendation: 'vermifugar', confidence: 0.98 },
+        id: 'n-val',
+        classification: { recommendation: 'nao_vermifugar', confidence: 0.9 },
+        vetScore: 1,
+      }),
+      makeRecord({
+        id: 'n-pen',
+        classification: { recommendation: 'nao_vermifugar', confidence: 0.9 },
+        vetScore: null,
       }),
     ];
 
-    const filtered = filterRecords(
+    // OR within recommendations group
+    const bothRecs = filterRecords(
       records,
-      'todos',
+      null,
       {
         ...emptyAdvancedFilter(),
-        species: new Set(['caprino']),
-        minConfidence: 1,
+        recommendations: new Set(['vermifugar', 'nao_vermifugar']),
       },
       ''
     );
+    expect(bothRecs).toHaveLength(4);
 
-    expect(filtered.map((r) => r.id)).toEqual(['2']);
+    // OR within validation group
+    const bothVal = filterRecords(
+      records,
+      null,
+      {
+        ...emptyAdvancedFilter(),
+        validationStatuses: new Set(['validados', 'pendentes']),
+      },
+      ''
+    );
+    expect(bothVal).toHaveLength(4);
+
+    // AND across recommendation + validation groups
+    const combined = filterRecords(
+      records,
+      null,
+      {
+        ...emptyAdvancedFilter(),
+        recommendations: new Set(['vermifugar']),
+        validationStatuses: new Set(['validados']),
+      },
+      ''
+    );
+    expect(combined.map((r) => r.id)).toEqual(['v-val']);
   });
 
-  it('includes records up to 23:59 local time on the dateEnd day', () => {
+  it('filters by species and date range (including 23:59 on dateEnd and open-ended start)', () => {
     const records = [
       makeRecord({
+        id: 'before',
+        species: 'caprino',
+        createdAt: new Date(2026, 11, 19, 23, 59, 0, 0).getTime(),
+      }),
+      makeRecord({
         id: 'inside',
+        species: 'caprino',
         createdAt: new Date(2026, 11, 20, 23, 59, 0, 0).getTime(),
       }),
       makeRecord({
-        id: 'outside',
+        id: 'after',
+        species: 'ovino',
         createdAt: new Date(2026, 11, 21, 0, 0, 0, 0).getTime(),
       }),
     ];
 
-    const filtered = filterRecords(
+    const bounded = filterRecords(
       records,
-      'todos',
+      null,
       {
         ...emptyAdvancedFilter(),
         dateStart: '2026-12-20',
         dateEnd: '2026-12-20',
+        species: new Set(['caprino']),
       },
       ''
     );
+    expect(bounded.map((r) => r.id)).toEqual(['inside']);
 
-    expect(filtered.map((r) => r.id)).toEqual(['inside']);
+    const startOnly = filterRecords(
+      records,
+      null,
+      {
+        ...emptyAdvancedFilter(),
+        dateStart: '2026-12-20',
+      },
+      ''
+    );
+    expect(startOnly.map((r) => r.id)).toEqual(['inside', 'after']);
   });
 
-  it('counts active advanced filters', () => {
+  it('counts recommendation/validation as 1 active filter alongside period and species', () => {
     expect(countActiveAdvanced(emptyAdvancedFilter())).toBe(0);
     expect(
       countActiveAdvanced({
         dateStart: '2026-12-01',
         dateEnd: null,
+        recommendations: new Set(['vermifugar', 'nao_vermifugar']),
+        validationStatuses: new Set(['validados']),
         species: new Set(['ovino']),
-        minConfidence: 0.5,
       })
     ).toBe(3);
   });
@@ -152,18 +193,23 @@ describe('history filters', () => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 14, 0).getTime();
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 9, 0).getTime();
-    const older = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 5, 11, 0).getTime();
+    const at = (daysAgo: number) =>
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, 11, 0).getTime();
 
     const groups = groupByDay([
       makeRecord({ id: 'a', createdAt: today }),
       makeRecord({ id: 'b', createdAt: yesterday }),
-      makeRecord({ id: 'c', createdAt: older }),
+      makeRecord({ id: 'c', createdAt: at(2) }),
+      makeRecord({ id: 'd', createdAt: at(7) }),
+      makeRecord({ id: 'e', createdAt: at(8) }),
     ]);
 
-    expect(groups).toHaveLength(3);
+    expect(groups).toHaveLength(4);
     expect(groups[0][0]).toBe('Hoje');
     expect(groups[1][0]).toBe('Ontem');
-    expect(groups[2][0]).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+    expect(groups[2][0]).toBe('Semana passada');
+    expect(groups[2][1].map((r) => r.id)).toEqual(['c', 'd']);
+    expect(groups[3][0]).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
   });
 
   it('returns 8 sample records only in __DEV__ and [] outside __DEV__', () => {

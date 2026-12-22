@@ -1,12 +1,6 @@
 /** PT-BR copy for the history screen, filter sheet, and analysis detail view. */
 export const HISTORY_TEXTS = {
   appBarTitle: 'Histórico',
-  stats: {
-    total: 'Total',
-    vermifugar: 'Vermifugar',
-    naoVermifugar: 'Não Vermifugar',
-    validated: 'Validados',
-  },
   searchPlaceholder: 'Buscar ID do animal, rebanho…',
   searchLabel: 'Buscar histórico',
   filterButtonLabel: 'Filtrar histórico',
@@ -23,7 +17,6 @@ export const HISTORY_TEXTS = {
     toLabel: 'Até',
     recommendationLabel: 'Recomendação',
     speciesLabel: 'Espécie Animal',
-    minConfidenceLabel: 'Confiança Mínima',
     clearLabel: 'Limpar',
     applyLabel: 'Aplicar Filtros',
   },
@@ -55,9 +48,6 @@ export const DETAIL_TEXTS = {
   additionalInfoTitle: 'Informações Adicionais',
   animalIdLabel: 'Identificação do Animal',
   speciesLabel: 'Espécie do Animal',
-  vetScoreLabel: 'FAMACHA do analista',
-  vetScorePending: 'Pendente',
-  vetScoreValue: (score: number) => `FAMACHA ${score}`,
   analyzedAtLabel: 'Data da análise',
   notesLabel: 'Observações',
   scaleTitle: 'OPINIÃO DO ANALISTA',

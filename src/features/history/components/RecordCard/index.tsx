@@ -1,14 +1,12 @@
-import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
 import { CalendarIcon } from '@solar-icons/react-native/linear/calendar';
 import { ChartIcon } from '@solar-icons/react-native/linear/chart';
-import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
 import { GalleryIcon } from '@solar-icons/react-native/linear/gallery';
 import { Image } from 'expo-image';
 import { Pressable, View } from 'react-native';
 import { useStyles, useTheme } from 'tempest-react-native-sdk';
 import { ThemedText } from 'tempest-react-native-sdk/ui';
 
-import { DETAIL_TEXTS } from '../../data';
+import { HISTORY_TEXTS } from '../../data';
 import {
   formatConfidence,
   formatDateTime,
@@ -30,6 +28,9 @@ export function RecordCard({ record, onPress }: RecordCardProps) {
   const theme = useTheme();
   const styles = useStyles(createStyles);
   const isVermifugar = record.classification.recommendation === 'vermifugar';
+  const speciesEmoji = HISTORY_TEXTS.speciesOptions.find(
+    (option) => option.value === record.species
+  )?.emoji;
   const recommendation = recommendationLabel(record.classification.recommendation);
 
   return (
@@ -51,8 +52,7 @@ export function RecordCard({ record, onPress }: RecordCardProps) {
 
       <View style={styles.body}>
         <ThemedText style={styles.idText}>
-          {'ID: '}
-          <ThemedText style={styles.idStrong}>{`#${record.animalId || '—'}`}</ThemedText>
+          {record.animalId || HISTORY_TEXTS.noAnimalId}
         </ThemedText>
 
         <View style={styles.meta}>
@@ -71,24 +71,15 @@ export function RecordCard({ record, onPress }: RecordCardProps) {
           </View>
 
           <ThemedText style={styles.metaItemText}>
-            {speciesLabel(record.species)}
+            {`${speciesEmoji} ${speciesLabel(record.species)}`}
           </ThemedText>
 
           <View style={styles.confidenceWrap}>
-            <ChartIcon size={13} color={theme.colors.textSecondary} />
-            <ThemedText style={styles.metaItemText}>
-              {formatConfidence(record.classification.confidence)}
+            <ChartIcon size={13} color={theme.colors.text} />
+            <ThemedText style={styles.confidenceText}>
+              {formatConfidence(record.classification.confidence, 0)}
             </ThemedText>
           </View>
-
-          {record.vetScore !== null ? (
-            <View style={styles.validatedBadge}>
-              <CheckCircleIcon size={12} color={theme.colors.accent} />
-              <ThemedText style={styles.validatedText}>
-                {DETAIL_TEXTS.vetScoreValue(record.vetScore)}
-              </ThemedText>
-            </View>
-          ) : null}
         </View>
 
         <View style={styles.dateWrap}>
@@ -98,8 +89,6 @@ export function RecordCard({ record, onPress }: RecordCardProps) {
           </ThemedText>
         </View>
       </View>
-
-      <AltArrowRightIcon size={18} color={theme.colors.textMuted} />
     </Pressable>
   );
 }
