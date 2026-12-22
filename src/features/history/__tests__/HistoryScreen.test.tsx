@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
 
 import * as recordsModule from '../records';
@@ -106,7 +106,7 @@ describe('HistoryScreen', () => {
     ).toBeOnTheScreen();
   });
 
-  it('resets only the draft on Redefinir and Limpar without affecting the list until applying', async () => {
+  it('removes the applied filters and closes the sheet on Limpar', async () => {
     await renderWithTempestProviders(<HistoryScreen />);
 
     await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
@@ -114,25 +114,25 @@ describe('HistoryScreen', () => {
     await fireEvent.press(screen.getByText('Aplicar Filtros'));
     expect(screen.queryByText('OV-101')).toBeNull();
 
-    // Limpar resets draft only
     await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
-    expect(await screen.findByRole('button', { name: 'Caprino' })).toBeSelected();
-    await fireEvent.press(screen.getByText('Limpar'));
-    expect(screen.getByRole('button', { name: 'Caprino' })).not.toBeSelected();
-    expect(screen.queryByText('OV-101')).toBeNull();
+    await fireEvent.press(await screen.findByText('Limpar'));
 
-    // Closing discards Limpar and restores applied Caprino
-    await fireEvent.press(screen.getByLabelText('Fechar'));
-    await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
-    expect(await screen.findByRole('button', { name: 'Caprino' })).toBeSelected();
-
-    // Redefinir resets draft only until Aplicar Filtros
-    await fireEvent.press(screen.getByText('Redefinir'));
-    expect(screen.getByRole('button', { name: 'Caprino' })).not.toBeSelected();
-    expect(screen.queryByText('OV-101')).toBeNull();
-
-    await fireEvent.press(screen.getByText('Aplicar Filtros'));
     expect(screen.getByText('OV-101')).toBeOnTheScreen();
+    expect(within(screen.getByLabelText('Filtrar histórico')).queryByText('1')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Filtrar Histórico')).toBeNull());
+  });
+
+  it('empties only the draft on Redefinir', async () => {
+    await renderWithTempestProviders(<HistoryScreen />);
+
+    await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Caprino' }));
+    await fireEvent.press(screen.getByText('Aplicar Filtros'));
+
+    await fireEvent.press(screen.getByLabelText('Filtrar histórico'));
+    await fireEvent.press(await screen.findByText('Redefinir'));
+    expect(screen.getByRole('button', { name: 'Caprino' })).not.toBeSelected();
+    expect(screen.queryByText('OV-101')).toBeNull();
   });
 
   it('filters the list with quick chips and search input', async () => {

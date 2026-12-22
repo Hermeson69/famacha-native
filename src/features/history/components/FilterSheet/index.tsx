@@ -47,12 +47,13 @@ function RecommendationIcon({
 
 /**
  * Bottom sheet for advanced history filtering (period, recommendation
- * groups, and animal species). Closing without applying discards draft edits.
+ * groups, and animal species). Closing without applying discards draft edits;
+ * "Limpar" removes the applied filters and closes, "Redefinir" only empties the draft.
  */
 export function FilterSheet({ open, filters, onClose }: FilterSheetProps) {
   const theme = useTheme();
   const styles = useStyles(createStyles);
-  const { draft, set, apply, discard } = filters;
+  const { draft, set, apply, clear, discard } = filters;
 
   const toggleRecommendation = (value: FamachaRecommendation) => {
     const next = new Set(draft.recommendations);
@@ -77,6 +78,11 @@ export function FilterSheet({ open, filters, onClose }: FilterSheetProps) {
 
   const handleClose = () => {
     discard();
+    onClose();
+  };
+
+  const handleClear = () => {
+    clear();
     onClose();
   };
 
@@ -108,7 +114,7 @@ export function FilterSheet({ open, filters, onClose }: FilterSheetProps) {
           <Button
             label={HISTORY_TEXTS.filterSheet.clearLabel}
             variant="ghost"
-            onPress={() => set(emptyAdvancedFilter())}
+            onPress={handleClear}
             style={styles.clearButton}
           />
           <Button
