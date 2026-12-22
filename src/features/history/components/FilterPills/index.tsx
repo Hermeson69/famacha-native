@@ -14,8 +14,8 @@ type FilterPillsProps = {
 };
 
 /**
- * FAMACHA 1-5 quick filters above the history list. Pressing the active level
- * again clears it.
+ * "Todos" and FAMACHA 1-5 quick filters above the history list. Pressing the
+ * active level again goes back to "Todos".
  */
 export function FilterPills({ value, onChange }: FilterPillsProps) {
   const styles = useStyles(createStyles);
@@ -25,6 +25,16 @@ export function FilterPills({ value, onChange }: FilterPillsProps) {
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={HISTORY_TEXTS.allLevels}
+        accessibilityState={{ selected: value === null }}
+        onPress={() => onChange(null)}
+        style={[styles.pill, value === null && styles.pillActive]}>
+        <ThemedText style={[styles.label, value === null && styles.labelActive]}>
+          {HISTORY_TEXTS.allLevels}
+        </ThemedText>
+      </Pressable>
       {FAMACHA_LEVELS.map((level) => {
         const active = level === value;
         const label = HISTORY_TEXTS.famachaLevel(level);

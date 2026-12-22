@@ -4,6 +4,7 @@ export const HISTORY_TEXTS = {
   searchPlaceholder: 'Buscar ID do animal, rebanho…',
   searchLabel: 'Buscar histórico',
   filterButtonLabel: 'Filtrar histórico',
+  allLevels: 'Todos',
   famachaLevel: (level: number) => `FAMACHA ${level}`,
   noAnimalId: 'Sem Identificação',
   emptyTitle: 'Nenhuma análise encontrada',

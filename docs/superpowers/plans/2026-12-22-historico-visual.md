@@ -2,7 +2,7 @@
 
 Prevalece sobre `2026-12-22-historico-essencial.md`, sobre os wireframes e sobre mensagens anteriores.
 
-> **Mudanças posteriores (print do app original), que prevalecem sobre os itens abaixo:** filtros rápidos são FAMACHA 1 a 5; botão de filtros no fim da busca; período com dois `DatePicker` de cantos mais redondos, sem calendário no sheet; ovino e caprino com os emojis do PWA; card sem seta e sem "ID: #"; fundos neutros no tema escuro.
+> **Mudanças posteriores (print do app original), que prevalecem sobre os itens abaixo:** filtros rápidos são "Todos" e FAMACHA 1 a 5; "Limpar" remove os filtros aplicados e fecha o sheet; botão de filtros no fim da busca; período com dois `DatePicker` de cantos mais redondos, sem calendário no sheet; ovino e caprino em SVG; card sem seta e sem "ID: #"; fundos neutros no tema escuro.
 
 **Referência:** `../famachapp-pwa/docs/wireframes/`: `Histórico.jpg`, `Filtro.jpg`, `Resultados do usuário.png` e `Resultados do Veterinario.png`. Abra as imagens antes de editar.
 

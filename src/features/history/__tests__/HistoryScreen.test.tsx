@@ -144,8 +144,8 @@ describe('HistoryScreen', () => {
     expect(screen.getByText('OV-101')).toBeOnTheScreen();
     expect(screen.queryByText('CP-202')).toBeNull();
 
-    // Pressing the active level again shows every record.
-    await fireEvent.press(level4);
+    await fireEvent.press(screen.getByRole('button', { name: 'Todos' }));
+    expect(screen.getByRole('button', { name: 'Todos' })).toBeSelected();
     expect(screen.getByText('CP-202')).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByLabelText('Buscar histórico'), 'cp-202');
     expect(screen.queryByText('OV-101')).toBeNull();
