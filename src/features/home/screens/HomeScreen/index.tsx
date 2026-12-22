@@ -3,10 +3,13 @@ import { FlaskIcon } from '@solar-icons/react-native/linear/flask';
 import { GalleryIcon } from '@solar-icons/react-native/linear/gallery';
 import { QuestionCircleIcon } from '@solar-icons/react-native/linear/question-circle';
 import type { ImagePickerAsset } from 'expo-image-picker';
+import { router } from 'expo-router';
 import { useCallback } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useStyles, useTheme, useUserPreferences } from 'tempest-react-native-sdk';
 import { AppBar, ThemedText, useToast } from 'tempest-react-native-sdk/ui';
+
+import { routes } from '@/core/constants';
 
 import { ActionCard } from '../../components/ActionCard';
 import { HOME_PENDING_TEXTS, HOME_TEXTS } from '../../data';
@@ -19,9 +22,9 @@ import { createStyles, DESKTOP_MIN_WIDTH } from './styles.module';
  * cards.
  *
  * - Ajuda reopens the onboarding, which replaced the PWA's `/info`.
- * - Galeria opens the system picker (multiple images), as the PWA input does.
- * - The camera and result flows are not migrated yet, so both actions end in
- *   a toast for now. The ONNX warmup of the PWA comes with them.
+ * - Câmera navigates to `/camera`.
+ * - Galeria opens the system picker (multiple images), as the PWA input does;
+ *   the result screen is not migrated yet, so it ends in a toast for now.
  */
 export function HomeScreen() {
   const theme = useTheme();
@@ -79,7 +82,7 @@ export function HomeScreen() {
               icon={CameraIcon}
               title={HOME_TEXTS.camera.title}
               subtitle={HOME_TEXTS.camera.subtitle}
-              onPress={() => toast.info(HOME_PENDING_TEXTS.camera)}
+              onPress={() => router.push(routes.camera)}
             />
             <ActionCard
               icon={GalleryIcon}
