@@ -15,6 +15,7 @@ npx expo start
 ## Verificações
 
 ```bash
+npm test           # testes Jest (--maxWorkers=2)
 npx tsc --noEmit   # typecheck
 npx expo lint      # lint
 npx expo-doctor    # dependências e config
@@ -28,20 +29,26 @@ SDK; o app só guarda o que é dele.
 ```
 src/
 ├── app/          rotas do Expo Router — só reexportam telas das features
-│   ├── _layout.tsx       providers + Stack com gate do onboarding
+│   ├── _layout.tsx       providers + ErrorBoundary raiz + Stack com gate do onboarding
+│   ├── +not-found.tsx    tela 404 com NotFoundPage do SDK
 │   ├── onboarding.tsx
+│   ├── camera.tsx        câmera em tela cheia (expo-camera + PermissionPage)
+│   ├── result.tsx        prévia das fotos capturadas ou escolhidas
+│   ├── result/[id].tsx   detalhe de uma análise salva no histórico
 │   └── (tabs)/           Home, Histórico, Gestão, Perfil
 ├── core/
 │   ├── constants/        app.ts, routes.ts
 │   └── providers/        AppProviders (SDK + tema da marca)
-├── features/<feature>/
-│   ├── screens/<Screen>/ index.tsx + styles.module.ts
-│   ├── components/
-│   ├── hooks/
-│   ├── data/             textos e conteúdo estático
-│   └── index.ts          API pública da feature
+├── features/
+│   ├── diagnosis/        CameraScreen, ResultScreen, photoHandoff em memória
+│   └── <feature>/
+│       ├── screens/<Screen>/ index.tsx + styles.module.ts
+│       ├── components/
+│       ├── hooks/
+│       ├── data/         textos e conteúdo estático
+│       └── index.ts      API pública da feature
 ├── layouts/      AppTabs (abas do PWA sobre o AppTabs do SDK)
-├── shared/       componentes usados por mais de uma feature
+├── shared/       componentes (RouteErrorBoundary, MigrationPlaceholder) e hooks (useGalleryPicker)
 └── styles/       tokens da marca + overrides do tema do SDK
 ```
 
@@ -50,15 +57,28 @@ src/
   em claro e escuro. A preferência (claro / escuro / sistema) é persistida
   pelo SDK.
 - **Navegação:** `Stack.Protected` no `_layout.tsx` mostra o onboarding até
-  `completeOnboarding`; depois, as abas. O Perfil reabre o guia com
-  `resetOnboarding`.
+  `completeOnboarding`; depois, as abas e as rotas `camera` / `result`. O Perfil
+  reabre o guia com `resetOnboarding`.
 - **Onboarding:** substitui a página `/info` do PWA. Usa os slides do SDK, com
   indicador de passos animado pelo scroll (Reanimated).
+- **Diagnóstico (`diagnosis`):** a `CameraScreen` gerencia permissão via
+  `PermissionPage`, captura fotos com `expo-camera` e entrega em memória via
+  `photoHandoff` para a `ResultScreen` (prévia). A galeria usa `useGalleryPicker`
+  e também envia para `/result`.
+- **Erros e 404:** cada tela exporta `RouteErrorBoundary` como `ErrorBoundary`
+  (mantendo a barra de abas nas abas), o `_layout.tsx` raiz envolve o
+  `RootNavigator` com o `ErrorBoundary` do SDK dentro de `AppProviders`, e
+  `+not-found.tsx` renderiza `NotFoundPage`.
 
 ## Status da migração
 
 | Tela do PWA | Native |
 | --- | --- |
 | `/info` | Onboarding ✅ |
+| `/` | Home ✅ (câmera e galeria) |
+| `/camera` | Câmera ✅ (permissão, flash e captura) |
+| `/result` | Prévia ✅ (somente prévia; análise por IA pendente) |
 | `/profile` | Perfil (tema + guia) — parcial |
-| `/`, `/history`, `/management` | placeholders |
+| `/history`, `/result/:id` | Histórico ✅ (com dados de exemplo em desenvolvimento) |
+| `/management` | placeholder |
+| 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |
