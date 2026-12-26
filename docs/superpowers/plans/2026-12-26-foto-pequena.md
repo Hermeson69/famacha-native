@@ -23,8 +23,8 @@
 - `too-small`: mensagem com o tamanho medido (`"300x200"`) e `sourceSize` preenchido.
 - `PhotoAnalysis` ganha `isLowResolution: boolean`: maior lado da foto original menor que `RELIABLE_SOURCE_SIDE`.
 
-- [ ] Testes que falham (maior lado): 319 recusa com `too-small` e `sourceSize`; 320 analisa com `isLowResolution: true`; 639 `true`; 640 `false`; medida 0 ou `NaN` dá `unreadable`. Nas recusas, `run` não é chamado.
-- [ ] Implementar; os testes passam.
+- [x] Testes que falham (maior lado): 319 recusa com `too-small` e `sourceSize`; 320 analisa com `isLowResolution: true`; 639 `true`; 640 `false`; medida 0 ou `NaN` dá `unreadable`. Nas recusas, `run` não é chamado.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 2: tela
 
@@ -36,10 +36,10 @@
 - `AnalysisFailure` continua cobrindo todos os códigos, sem repetir `'unreadable'`.
 - Salvar uma análise com aviso continua permitido e grava os mesmos campos de hoje.
 
-- [ ] Testes que falham: aviso aparece com `isLowResolution: true` e não aparece com `false`; erro `too-small` mostra o tamanho medido. Atualizar os mocks existentes com o campo novo.
-- [ ] Implementar; os testes passam.
+- [x] Testes que falham: aviso aparece com `isLowResolution: true` e não aparece com `false`; erro `too-small` mostra o tamanho medido. Atualizar os mocks existentes com o campo novo.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 3: conferência
 
-- [ ] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos; `npx jest src/features/diagnosis --maxWorkers=2` passa.
-- [ ] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.
+- [x] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos; `npx jest src/features/diagnosis --maxWorkers=2` passa.
+- [x] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.

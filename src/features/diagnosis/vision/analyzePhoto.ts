@@ -13,17 +13,21 @@ import {
   JPEG_QUALITY,
   MIN_LUMINANCE,
   MIN_SOURCE_SIDE,
+  RELIABLE_SOURCE_SIDE,
 } from './constants';
 import { decideRecommendation } from './recommendation';
 import type { EngineReply, PageBox } from './types';
 import type { RunJob } from './useVisionEngine';
 
-export type AnalysisErrorCode = 'too-small' | 'too-dark' | 'no-mucosa' | 'engine';
+export type AnalysisErrorCode = 'too-small' | 'too-dark' | 'no-mucosa' | 'unreadable' | 'engine';
+
+type Size = { width: number; height: number };
 
 export class AnalysisError extends Error {
   constructor(
     readonly code: AnalysisErrorCode,
-    message: string = code
+    message: string = code,
+    readonly sourceSize?: Size
   ) {
     super(message);
     this.name = 'AnalysisError';
@@ -36,10 +40,13 @@ export type PhotoAnalysis = {
   /** Box in pixels of the original photo. */
   detection: Detection;
   classification: AnalysisRecord['classification'];
+  isLowResolution: boolean;
   timings: { prepareMs: number; detectMs: number; cropMs: number; classifyMs: number };
 };
 
-type Size = { width: number; height: number };
+function isPositiveFinite(value: number): boolean {
+  return Number.isFinite(value) && value > 0;
+}
 
 /** Converts a box of the reduced photo to pixels of the original, inside its edges. */
 export function toSourceBox(box: PageBox, scale: number, source: Size): BoundingBox {
@@ -59,12 +66,21 @@ function assertReply(reply: EngineReply): void {
 
 /**
  * Full FAMACHA pipeline on the device: size, light, detection, crop and
- * classification, in this order and one at a time, with the limits of the PWA.
+ * classification, in this order and one at a time.
  */
 export async function analyzePhoto(uri: string, run: RunJob): Promise<PhotoAnalysis> {
   const start = Date.now();
   const source = await readImageInfo(uri);
-  if (Math.max(source.width, source.height) < MIN_SOURCE_SIDE) throw new AnalysisError('too-small');
+  if (!isPositiveFinite(source.width) || !isPositiveFinite(source.height)) {
+    throw new AnalysisError('unreadable', `Unreadable image size: ${source.width}x${source.height}`);
+  }
+  const maxSide = Math.max(source.width, source.height);
+  if (maxSide < MIN_SOURCE_SIDE) {
+    throw new AnalysisError('too-small', `Photo too small: ${source.width}x${source.height}`, {
+      width: source.width,
+      height: source.height,
+    });
+  }
   if ((await measurePhotoLuminance(uri)) < MIN_LUMINANCE) throw new AnalysisError('too-dark');
   const frame = await resizeImage(uri, {
     width: DETECT_MAX_SIDE,
@@ -98,6 +114,7 @@ export async function analyzePhoto(uri: string, run: RunJob): Promise<PhotoAnaly
     imageCropUri: crop.uri,
     detection: { box, confidence: detected.detect.confidence, label: detected.detect.label },
     classification: { ...decideRecommendation(label), confidence, rawClass: label },
+    isLowResolution: maxSide < RELIABLE_SOURCE_SIDE,
     timings: {
       prepareMs: prepared - start,
       detectMs: detected.ms,

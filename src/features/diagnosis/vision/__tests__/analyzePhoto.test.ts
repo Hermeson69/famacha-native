@@ -61,6 +61,7 @@ describe('analyzePhoto', () => {
     expect(result).toMatchObject({
       imageOriginalUri: 'photo',
       imageCropUri: 'small-crop',
+      isLowResolution: false,
       detection: { box, confidence: 0.9 },
       classification: {
         recommendation: 'nao_vermifugar',
@@ -70,9 +71,39 @@ describe('analyzePhoto', () => {
     });
   });
 
-  it('refuses a small photo before running the models', async () => {
-    mockInfo.mockResolvedValue({ width: 639, height: 480 });
-    await expect(analyzePhoto('photo', run)).rejects.toMatchObject({ code: 'too-small' });
+  it('refuses a photo smaller than 320 px on its largest side with sourceSize', async () => {
+    mockInfo.mockResolvedValue({ width: 319, height: 240 });
+    await expect(analyzePhoto('photo', run)).rejects.toMatchObject({
+      code: 'too-small',
+      sourceSize: { width: 319, height: 240 },
+      message: expect.stringContaining('319x240'),
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { width: 320, height: 240, expectedLowRes: true },
+    { width: 480, height: 639, expectedLowRes: true },
+    { width: 640, height: 480, expectedLowRes: false },
+  ])(
+    'analyses $width x $height with isLowResolution=$expectedLowRes',
+    async ({ width, height, expectedLowRes }) => {
+      mockInfo.mockResolvedValue({ width, height });
+      run.mockResolvedValueOnce(found).mockResolvedValueOnce(classified);
+
+      const result = await analyzePhoto('photo', run);
+
+      expect(result.isLowResolution).toBe(expectedLowRes);
+      expect(run).toHaveBeenCalledTimes(2);
+    }
+  );
+
+  it.each([
+    { width: 0, height: 800 },
+    { width: 800, height: Number.NaN },
+  ])('refuses unreadable dimensions ($width x $height) before running models', async (size) => {
+    mockInfo.mockResolvedValue(size);
+    await expect(analyzePhoto('photo', run)).rejects.toMatchObject({ code: 'unreadable' });
     expect(run).not.toHaveBeenCalled();
   });
 

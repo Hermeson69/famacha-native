@@ -23,10 +23,16 @@ const mockAdd = jest.fn<(record: { id: string }) => Promise<{ id: string }>>();
 jest.mock('../vision', () => {
   class MockAnalysisError extends Error {
     code: string;
+    sourceSize?: { width: number; height: number };
 
-    constructor(mockCode: string) {
-      super(mockCode);
+    constructor(
+      mockCode: string,
+      message = mockCode,
+      sourceSize?: { width: number; height: number }
+    ) {
+      super(message);
       this.code = mockCode;
+      this.sourceSize = sourceSize;
     }
   }
   return {
@@ -124,6 +130,7 @@ describe('ResultScreen', () => {
         confidence: 0.8,
         rawClass: 'not_deworm',
       },
+      isLowResolution: false,
       timings: { prepareMs: 0, detectMs: 0, cropMs: 0, classifyMs: 0 },
     }));
   });
@@ -181,6 +188,7 @@ describe('ResultScreen', () => {
     await fireEvent.press(screen.getByText('Usar foto'));
 
     expect(await screen.findByText('Não Vermifugar')).toBeOnTheScreen();
+    expect(screen.queryByText(/Foto de baixa resolução/)).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Identificação do Animal'), ' 42 ');
     await fireEvent.press(screen.getByText('Salvar análise'));
 
@@ -227,6 +235,67 @@ describe('ResultScreen', () => {
 
     expect(mockAdd).toHaveBeenCalledTimes(1);
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/history');
+  });
+
+  it('shows a low-resolution warning when isLowResolution is true and still allows saving', async () => {
+    mockAnalyzePhoto.mockResolvedValueOnce({
+      imageOriginalUri: 'file:///one.jpg',
+      imageCropUri: 'file:///crop.jpg',
+      detection: {
+        box: { x: 0, y: 0, width: 10, height: 10 },
+        confidence: 0.9,
+        label: 'ocular-mucosa',
+      },
+      classification: {
+        recommendation: 'nao_vermifugar',
+        confidence: 0.8,
+        rawClass: 'not_deworm',
+      },
+      isLowResolution: true,
+      timings: { prepareMs: 0, detectMs: 0, cropMs: 0, classifyMs: 0 },
+    });
+    putPhotoHandoff({ source: 'gallery', photos: [photo('one')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+
+    expect(
+      await screen.findByText(
+        'Foto de baixa resolução: o resultado pode ser menos confiável. Se puder, fotografe mais de perto com a câmera.'
+      )
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Salvar análise'));
+
+    await waitFor(() =>
+      expect(mockRouter.replace).toHaveBeenCalledWith({
+        pathname: '/result/[id]',
+        params: { id: 'new-id' },
+      })
+    );
+    expect(mockAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'new-id',
+        imageOriginalUri: 'file:///one.jpg',
+        imageCropUri: 'file:///crop.jpg',
+      })
+    );
+  });
+
+  it('shows the measured photo size when a photo is too small', async () => {
+    mockAnalyzePhoto.mockRejectedValueOnce(
+      new AnalysisError('too-small', 'Photo too small: 300x200', { width: 300, height: 200 })
+    );
+    putPhotoHandoff({ source: 'gallery', photos: [photo('one')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+
+    expect(await screen.findByText('Foto muito pequena')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'O maior lado precisa ter pelo menos 320 pixels. Escolha a foto original ou fotografe com a câmera do aparelho.'
+      )
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Tamanho da foto: 300 × 200 px')).toBeOnTheScreen();
   });
 
   it('explains a photo without mucosa and lets the user retake it', async () => {

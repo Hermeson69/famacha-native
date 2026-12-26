@@ -1,11 +1,13 @@
+import { ShieldWarningIcon } from '@solar-icons/react-native/linear/shield-warning';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStyles } from 'tempest-react-native-sdk';
+import { useStyles, useTheme } from 'tempest-react-native-sdk';
 import { KeyboardAwareScreen } from 'tempest-react-native-sdk/layouts';
 import {
+  Alert,
   AppBar,
   Button,
   ConfirmDialog,
@@ -39,7 +41,12 @@ const BOTTOM_MIN_PADDING = 24;
 type Outcome =
   | { state: 'running' }
   | { state: 'done'; analysis: PhotoAnalysis; createdAt: number }
-  | { state: 'failed'; failure: AnalysisFailure; detail: string };
+  | {
+      state: 'failed';
+      failure: AnalysisFailure;
+      detail: string;
+      sourceSize?: { width: number; height: number };
+    };
 
 type PhotoStepProps = {
   photo: Photo;
@@ -55,7 +62,9 @@ type PhotoStepProps = {
 
 function toFailure(error: unknown): Extract<Outcome, { state: 'failed' }> {
   const detail = error instanceof Error ? error.message : String(error);
-  if (error instanceof AnalysisError) return { state: 'failed', failure: error.code, detail };
+  if (error instanceof AnalysisError) {
+    return { state: 'failed', failure: error.code, detail, sourceSize: error.sourceSize };
+  }
   return { state: 'failed', failure: 'unreadable', detail };
 }
 
@@ -71,6 +80,7 @@ export function PhotoStep({
   onRetake,
   onExit,
 }: PhotoStepProps) {
+  const theme = useTheme();
   const styles = useStyles(createStyles);
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -186,6 +196,14 @@ export function PhotoStep({
               cropUri={outcome.analysis.imageCropUri}
             />
             <RecommendationCard classification={outcome.analysis.classification} />
+            {outcome.analysis.isLowResolution ? (
+              <Alert
+                accessible
+                variant="warning"
+                icon={<ShieldWarningIcon size={18} color={theme.colors.warningFg} />}
+                description={ANALYSIS_TEXTS.lowResolution}
+              />
+            ) : null}
             <View style={styles.card}>
               <AnimalFields
                 animalId={animalId}
@@ -228,6 +246,11 @@ export function PhotoStep({
               <ThemedText style={styles.description}>
                 {ANALYSIS_ERRORS[outcome.failure].description}
               </ThemedText>
+              {outcome.failure === 'too-small' && outcome.sourceSize ? (
+                <ThemedText style={styles.description}>
+                  {ANALYSIS_TEXTS.measuredSize(outcome.sourceSize.width, outcome.sourceSize.height)}
+                </ThemedText>
+              ) : null}
               {__DEV__ ? (
                 <ThemedText selectable style={styles.description}>
                   {outcome.detail}

@@ -52,13 +52,16 @@ export const ANALYSIS_TEXTS = {
   retake: 'Refazer',
   saved: 'Análise salva.',
   saveError: 'Não foi possível salvar a análise. Tente novamente.',
+  lowResolution:
+    'Foto de baixa resolução: o resultado pode ser menos confiável. Se puder, fotografe mais de perto com a câmera.',
+  measuredSize: (width: number, height: number) => `Tamanho da foto: ${width} × ${height} px`,
   discardTitle: 'Descartar análise?',
   discardDescription: 'O resultado desta foto não foi salvo.',
   discardConfirm: 'Descartar',
   discardCancel: 'Cancelar',
 } as const;
 
-export type AnalysisFailure = AnalysisErrorCode | 'models' | 'unreadable';
+export type AnalysisFailure = AnalysisErrorCode | 'models';
 
 /** What to tell the user for each way an analysis can fail. */
 export const ANALYSIS_ERRORS: Readonly<
@@ -66,7 +69,8 @@ export const ANALYSIS_ERRORS: Readonly<
 > = {
   'too-small': {
     title: 'Foto muito pequena',
-    description: 'Fotografe novamente com a câmera do aparelho.',
+    description:
+      'O maior lado precisa ter pelo menos 320 pixels. Escolha a foto original ou fotografe com a câmera do aparelho.',
     canRetry: false,
   },
   'too-dark': {
