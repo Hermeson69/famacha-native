@@ -1,8 +1,43 @@
 import type { ThemePreference } from 'tempest-react-native-sdk';
-import type { SegmentedControlOption } from 'tempest-react-native-sdk/ui';
 
-export const THEME_OPTIONS: SegmentedControlOption<ThemePreference>[] = [
+import type { UserType } from '@/shared/stores/appStore';
+
+/**
+ * Theme options shown in the profile screen, ordered with `Sistema` first so
+ * users can easily revert to the OS default.
+ */
+export const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'Sistema' },
   { value: 'light', label: 'Claro' },
   { value: 'dark', label: 'Escuro' },
-  { value: 'system', label: 'Sistema' },
 ];
+
+/**
+ * User type options. `comum` is the default for producers; `analista` unlocks
+ * veterinarian-only fields.
+ */
+export const USER_TYPE_OPTIONS: { value: UserType; label: string }[] = [
+  { value: 'comum', label: 'Comum' },
+  { value: 'analista', label: 'Analista' },
+];
+
+/** PT-BR copy for the Profile screen. */
+export const PROFILE_TEXTS = {
+  appBarTitle: 'Perfil',
+  roles: {
+    comum: 'Produtor Rural',
+    analista: 'Laboratório Analista',
+  },
+  badges: {
+    comum: 'COMUM',
+    analista: 'ANALISTA',
+  },
+  settingsTitle: 'Configurações',
+  themeLabel: 'Tema do App',
+  themeAriaLabel: 'Tema do aplicativo',
+  userTypeLabel: 'Tipo de Usuário',
+  userTypeAriaLabel: 'Tipo de usuário',
+  aboutTitle: 'Sobre o App',
+  versionLabel: 'Versão',
+  guideLabel: 'Ver guia rápido',
+} as const;

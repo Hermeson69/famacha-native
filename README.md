@@ -52,7 +52,10 @@ src/
 │       ├── data/         textos e conteúdo estático
 │       └── index.ts      API pública da feature
 ├── layouts/      AppTabs (abas do PWA sobre o AppTabs do SDK)
-├── shared/       componentes (RouteErrorBoundary, MigrationPlaceholder) e hooks (useGalleryPicker)
+├── shared/
+│   ├── components/       RouteErrorBoundary, MigrationPlaceholder
+│   ├── hooks/            useGalleryPicker
+│   └── stores/           appStore (tipo de usuário persistido)
 └── styles/       tokens da marca + overrides do tema do SDK
 ```
 
@@ -83,7 +86,7 @@ src/
 | `/` | Home ✅ (câmera e galeria) |
 | `/camera` | Câmera ✅ (permissão, flash e captura) |
 | `/result` | Prévia ✅ (somente prévia; análise por IA pendente) |
-| `/profile` | Perfil (tema + guia) — parcial |
+| `/profile` | Perfil ✅ (tema, tipo de usuário e sobre; conta, sincronização e notificações dependem do login) |
 | `/history`, `/result/:id` | Histórico ✅ (com dados de exemplo em desenvolvimento, gravados no aparelho; criação pela análise pendente) |
 | `/management` | placeholder |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |
