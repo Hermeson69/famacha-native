@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
 import { ToastProvider } from 'tempest-react-native-sdk/ui';
 
@@ -354,5 +355,51 @@ describe('CameraScreen', () => {
     });
     expect(screen.queryByTestId('mock-camera-view')).toBeNull();
     expect(screen.queryByLabelText('Capturar foto')).toBeNull();
+  });
+
+  it('opens the camera when the app turns active while the preview mounts', async () => {
+    const originalState = AppState.currentState;
+    const handlers = new Set<(state: AppStateStatus) => void>();
+    const setAppState = (state: AppStateStatus) => {
+      AppState.currentState = state;
+      [...handlers].forEach((handler) => handler(state));
+    };
+    // The "active" event lands after the preview rendered and before it subscribed.
+    const listenSpy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_type, handler) => {
+        const listener = handler as (state: AppStateStatus) => void;
+        if (AppState.currentState === 'background') setAppState('active');
+        handlers.add(listener);
+        return { remove: () => handlers.delete(listener) } as unknown as ReturnType<
+          typeof AppState.addEventListener
+        >;
+      });
+    AppState.currentState = 'active';
+    mockGetCameraPermissionsAsync.mockResolvedValue({
+      status: 'undetermined',
+      granted: false,
+      canAskAgain: true,
+    });
+    mockRequestCameraPermissionsAsync.mockImplementation(async () => {
+      const granted = { status: 'granted', granted: true, canAskAgain: true };
+      mockGetCameraPermissionsAsync.mockResolvedValue(granted);
+      setAppState('background');
+      return granted;
+    });
+
+    try {
+      await renderCameraScreen();
+      await fireEvent.press(await screen.findByText('Permitir'));
+      await act(async () => {
+        if (AppState.currentState === 'background') setAppState('active');
+      });
+
+      expect(await screen.findByTestId('mock-camera-view')).toBeOnTheScreen();
+      expect(screen.queryByText('Câmera pausada')).toBeNull();
+    } finally {
+      listenSpy.mockRestore();
+      AppState.currentState = originalState;
+    }
   });
 });

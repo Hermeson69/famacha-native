@@ -16,6 +16,7 @@ import { PermissionPage, usePermissionStatus } from 'tempest-react-native-sdk/sc
 import { ErrorState, useToast } from 'tempest-react-native-sdk/ui';
 
 import { routes } from '@/core/constants';
+import { useIsAppActive } from '@/shared/hooks/useIsAppActive';
 import { FIXED_COLORS } from '@/styles';
 
 import { CAMERA_TEXTS } from '../../data';
@@ -33,6 +34,10 @@ const CAPTURE_BOTTOM_MARGIN = 32;
  * when unfocused via `active`, guards against double-taps with a ref, maps
  * `CameraCaptureError` codes to feedback or retry state, and stores the
  * captured photo in memory before replacing to `/result`.
+ *
+ * The preview mounts only while the app is active: SDK 0.3.0 misses an
+ * `AppState` change between its render and its subscription, so mounting it as
+ * the permission dialog closes left it stuck on "Câmera pausada".
  */
 export function CameraScreen() {
   const theme = useTheme();
@@ -41,6 +46,7 @@ export function CameraScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const isFocused = useIsFocused();
+  const isAppActive = useIsAppActive();
   const { status, canAskAgain } = usePermissionStatus('camera');
 
   const cameraRef = useRef<CameraPreviewHandle | null>(null);
@@ -172,7 +178,7 @@ export function CameraScreen() {
         rationale={isBlocked ? undefined : CAMERA_TEXTS.permissionRationale}>
         {mountError ? (
           mountErrorView
-        ) : (
+        ) : !isAppActive ? null : (
           <CameraPreview
             key={cameraKey}
             ref={cameraRef}
