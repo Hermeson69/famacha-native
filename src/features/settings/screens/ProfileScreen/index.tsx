@@ -1,22 +1,35 @@
 import { InfoCircleIcon } from '@solar-icons/react-native/linear/info-circle';
+import { LoginIcon } from '@solar-icons/react-native/linear/login';
+import { LogoutIcon } from '@solar-icons/react-native/linear/logout';
 import { MoonIcon } from '@solar-icons/react-native/linear/moon';
 import { TestTubeIcon } from '@solar-icons/react-native/linear/test-tube';
 import { UserIcon } from '@solar-icons/react-native/linear/user';
+import { router } from 'expo-router';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useStyles, useTheme, useUserPreferences } from 'tempest-react-native-sdk';
-import { AppBar, Card, Select, ThemedText } from 'tempest-react-native-sdk/ui';
+import { AppBar, Card, ConfirmDialog, Select, ThemedText } from 'tempest-react-native-sdk/ui';
 
-import { APP_VERSION } from '@/core/constants';
+import { accountDisplayName, auth, useAuthStore } from '@/core/auth';
+import { APP_VERSION, routes } from '@/core/constants';
 import { useAppStore } from '@/shared/stores/appStore';
 
 import { SettingsRow } from '../../components/SettingsRow';
 import { PROFILE_TEXTS, THEME_OPTIONS, USER_TYPE_OPTIONS } from '../../data';
 import { createStyles } from './styles.module';
 
+const subscribeToAuthHydration = (onChange: () => void) =>
+  useAuthStore.persist.onFinishHydration(onChange);
+const isAuthHydrated = () => useAuthStore.persist.hasHydrated();
+
+/** Whether the stored session was already read from secure storage. */
+function useAuthHydrated(): boolean {
+  return useSyncExternalStore(subscribeToAuthHydration, isAuthHydrated, isAuthHydrated);
+}
+
 /**
- * Profile and settings tab matching the PWA structure for features available
- * without authentication: identity summary, theme and user type preferences,
- * app version, and onboarding guide replay.
+ * Profile and settings tab: identity summary, account sign-in/sign-out,
+ * theme and user type preferences, app version, and onboarding guide replay.
  */
 export function ProfileScreen() {
   const theme = useTheme();
@@ -24,6 +37,15 @@ export function ProfileScreen() {
   const { themePreference, setThemePreference, resetOnboarding } = useUserPreferences();
   const userType = useAppStore((state) => state.userType);
   const setUserType = useAppStore((state) => state.setUserType);
+
+  const authHydrated = useAuthHydrated();
+  const user = useAuthStore((state) => state.user);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const displayName = accountDisplayName(user);
+
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const loggingOutRef = useRef(false);
 
   const handleThemeChange = (value: string) => {
     const match = THEME_OPTIONS.find((option) => option.value === value);
@@ -38,6 +60,24 @@ export function ProfileScreen() {
       setUserType(match.value);
     }
   };
+
+  const handleConfirmLogout = useCallback(async () => {
+    if (loggingOutRef.current) return;
+    loggingOutRef.current = true;
+    setLoggingOut(true);
+    try {
+      await auth.logout();
+    } finally {
+      loggingOutRef.current = false;
+      setLogoutConfirmOpen(false);
+      setLoggingOut(false);
+    }
+  }, []);
+
+  const handleCancelLogout = useCallback(() => {
+    if (loggingOutRef.current) return;
+    setLogoutConfirmOpen(false);
+  }, []);
 
   return (
     <View style={styles.page}>
@@ -61,6 +101,9 @@ export function ProfileScreen() {
             importantForAccessibility="no-hide-descendants">
             <TestTubeIcon size={48} color={theme.colors.primaryOnSolid} />
           </View>
+          {authHydrated && isAuthenticated && displayName ? (
+            <ThemedText style={styles.accountName}>{displayName}</ThemedText>
+          ) : null}
           <ThemedText style={styles.role}>
             {PROFILE_TEXTS.roles[userType]}
           </ThemedText>
@@ -98,6 +141,39 @@ export function ProfileScreen() {
           </Card>
         </View>
 
+        {authHydrated ? (
+          <View style={styles.section}>
+            <ThemedText accessibilityRole="header" style={styles.sectionTitle}>
+              {PROFILE_TEXTS.accountTitle}
+            </ThemedText>
+            <Card variant="outlined" padding="none" style={styles.card}>
+              {isAuthenticated ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setLogoutConfirmOpen(true)}
+                  style={({ pressed }) => pressed && styles.rowPressed}>
+                  <SettingsRow
+                    icon={LogoutIcon}
+                    label={PROFILE_TEXTS.logoutLabel}
+                    hint={PROFILE_TEXTS.logoutHint}
+                    tone="danger"
+                  />
+                </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setLogoutConfirmOpen(false);
+                    router.push(routes.login);
+                  }}
+                  style={({ pressed }) => pressed && styles.rowPressed}>
+                  <SettingsRow icon={LoginIcon} label={PROFILE_TEXTS.loginLabel} />
+                </Pressable>
+              )}
+            </Card>
+          </View>
+        ) : null}
+
         <View style={styles.section}>
           <ThemedText accessibilityRole="header" style={styles.sectionTitle}>
             {PROFILE_TEXTS.aboutTitle}
@@ -118,6 +194,21 @@ export function ProfileScreen() {
           </Card>
         </View>
       </ScrollView>
+
+      <ConfirmDialog
+        // The local session ends before the API answers; do not keep the user waiting.
+        open={logoutConfirmOpen && isAuthenticated}
+        variant="danger"
+        title={PROFILE_TEXTS.logoutDialogTitle}
+        description={PROFILE_TEXTS.logoutDialogDescription}
+        confirmLabel={PROFILE_TEXTS.logoutConfirmLabel}
+        cancelLabel={PROFILE_TEXTS.logoutCancelLabel}
+        loading={loggingOut}
+        onConfirm={() => {
+          void handleConfirmLogout();
+        }}
+        onCancel={handleCancelLogout}
+      />
     </View>
   );
 }

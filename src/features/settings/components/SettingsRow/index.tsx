@@ -9,16 +9,26 @@ import { createStyles } from './styles.module';
 export type SettingsRowProps = {
   icon?: Icon;
   label: string;
+  hint?: string;
+  tone?: 'default' | 'danger';
   children?: ReactNode;
 };
 
 /**
  * Horizontal settings list row with an optional leading icon, a wrapping
- * label on the left, and trailing control or value content on the right.
+ * label (and optional hint) on the left, and trailing control or value content
+ * on the right.
  */
-export function SettingsRow({ icon: IconComponent, label, children }: SettingsRowProps) {
+export function SettingsRow({
+  icon: IconComponent,
+  label,
+  hint,
+  tone = 'default',
+  children,
+}: SettingsRowProps) {
   const theme = useTheme();
   const styles = useStyles(createStyles);
+  const foregroundColor = tone === 'danger' ? theme.colors.danger : theme.colors.text;
 
   return (
     <View style={styles.row}>
@@ -27,10 +37,15 @@ export function SettingsRow({ icon: IconComponent, label, children }: SettingsRo
           <View
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants">
-            <IconComponent size={18} color={theme.colors.text} />
+            <IconComponent size={18} color={foregroundColor} />
           </View>
         ) : null}
-        <ThemedText style={styles.label}>{label}</ThemedText>
+        <View style={styles.textGroup}>
+          <ThemedText style={[styles.label, tone === 'danger' && styles.labelDanger]}>
+            {label}
+          </ThemedText>
+          {hint ? <ThemedText style={styles.hint}>{hint}</ThemedText> : null}
+        </View>
       </View>
       {children}
     </View>
