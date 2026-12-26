@@ -229,7 +229,7 @@ export function PhotoStep({
 
         {outcome.state === 'running' ? (
           <View style={styles.message}>
-            <Spinner size="lg" label={ANALYSIS_TEXTS.analyzing} />
+            <Spinner size="lg" caption={ANALYSIS_TEXTS.analyzing} />
           </View>
         ) : null}
 
