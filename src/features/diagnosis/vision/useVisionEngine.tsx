@@ -13,13 +13,19 @@ export type EngineStatus =
 
 export type RunJob = (kind: EngineJob['kind'], imageBase64: string) => Promise<EngineReply>;
 
+export type VisionEngine = { status: EngineStatus; run: RunJob; restart: () => void };
+
 type Pending = { id: number; resolve: (reply: EngineReply) => void };
+
+/** A page that crashes reloads and never answers; do not leave the user waiting. */
+const PAGE_TIMEOUT_MS = 60_000;
 
 /**
  * Runs the ONNX models in a hidden web page. Render `page` for as long as the
  * engine is needed; `run` takes one job at a time.
  */
 export function useVisionEngine() {
+  const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<EngineStatus>({ state: 'preparing' });
   const [readChunk, setReadChunk] = useState<ReadChunk | null>(null);
   const [job, setJob] = useState<EngineJob | null>(null);
@@ -43,6 +49,27 @@ export function useVisionEngine() {
     return () => {
       active = false;
     };
+  }, [attempt]);
+
+  useEffect(() => {
+    if (!readChunk) return;
+    const timer = setTimeout(() => {
+      setStatus((current) =>
+        current.state === 'preparing'
+          ? { state: 'failed', error: new Error('The vision page did not start in time.') }
+          : current
+      );
+    }, PAGE_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [readChunk]);
+
+  const restart = useCallback(() => {
+    pending.current?.resolve({ id: pending.current.id, ms: 0, error: 'The engine restarted.' });
+    pending.current = null;
+    setJob(null);
+    setReadChunk(null);
+    setStatus({ state: 'preparing' });
+    setAttempt((current) => current + 1);
   }, []);
 
   const handleReady = useCallback(async (loadMs: number) => {
@@ -64,7 +91,19 @@ export function useVisionEngine() {
     if (pending.current) return Promise.reject(new Error('The vision engine is busy.'));
     const id = nextId.current++;
     return new Promise((resolve) => {
-      pending.current = { id, resolve };
+      const timer = setTimeout(() => {
+        if (pending.current?.id !== id) return;
+        pending.current = null;
+        setJob(null);
+        resolve({ id, ms: PAGE_TIMEOUT_MS, error: 'The vision page did not answer in time.' });
+      }, PAGE_TIMEOUT_MS);
+      pending.current = {
+        id,
+        resolve: (reply) => {
+          clearTimeout(timer);
+          resolve(reply);
+        },
+      };
       setJob({ id, kind, imageBase64 });
     });
   }, []);
@@ -76,6 +115,7 @@ export function useVisionEngine() {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
       <VisionPage
+        key={attempt}
         dom={{ style: styles.page, scrollEnabled: false }}
         job={job}
         readChunk={readChunk}
@@ -86,7 +126,7 @@ export function useVisionEngine() {
     </View>
   ) : null;
 
-  return { status, run, page };
+  return { status, run, restart, page };
 }
 
 const styles = StyleSheet.create({

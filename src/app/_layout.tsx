@@ -48,7 +48,8 @@ function RootNavigator() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="login" />
             <Stack.Screen name="camera" />
-            <Stack.Screen name="result" />
+            {/* A swipe would skip the "discard result?" question. */}
+            <Stack.Screen name="result" options={{ gestureEnabled: false }} />
             <Stack.Screen name="result/[id]" />
             <Stack.Screen name="vision-lab" />
           </Stack.Protected>

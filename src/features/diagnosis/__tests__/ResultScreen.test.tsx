@@ -1,16 +1,53 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { BackHandler } from 'react-native';
 import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
 import { ToastProvider } from 'tempest-react-native-sdk/ui';
 
+import { useHistoryStore } from '@/features/history';
+
 import { clearPhotoHandoff, peekPhotoHandoff, putPhotoHandoff } from '../photoHandoff';
 import { ResultScreen } from '../screens/ResultScreen';
+import type { PhotoAnalysis, VisionEngine } from '../vision';
+import { AnalysisError, ModelsUnavailableError } from '../vision';
+
+const mockAnalyzePhoto = jest.fn<(uri: string) => Promise<PhotoAnalysis>>();
+const mockEngine: VisionEngine = {
+  status: { state: 'ready', loadMs: 1 },
+  run: jest.fn<VisionEngine['run']>(),
+  restart: jest.fn<() => void>(),
+};
+const mockAdd = jest.fn<(record: { id: string }) => Promise<{ id: string }>>();
+
+jest.mock('../vision', () => {
+  class MockAnalysisError extends Error {
+    code: string;
+
+    constructor(mockCode: string) {
+      super(mockCode);
+      this.code = mockCode;
+    }
+  }
+  return {
+    AnalysisError: MockAnalysisError,
+    ModelsUnavailableError: class extends Error {},
+    analyzePhoto: (uri: string) => mockAnalyzePhoto(uri),
+    useVisionEngine: () => ({ ...mockEngine, page: null }),
+  };
+});
+
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'new-id' }));
+
+function photo(name: string) {
+  return { uri: `file:///${name}.jpg`, width: 800, height: 800 };
+}
 
 const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
   back: jest.fn(),
+  dismissTo: jest.fn(),
   canGoBack: jest.fn<() => boolean>(),
 };
 
@@ -19,6 +56,7 @@ jest.mock('expo-router', () => ({
     push: (...args: unknown[]) => mockRouter.push(...args),
     replace: (...args: unknown[]) => mockRouter.replace(...args),
     back: (...args: unknown[]) => mockRouter.back(...args),
+    dismissTo: (...args: unknown[]) => mockRouter.dismissTo(...args),
     canGoBack: () => mockRouter.canGoBack(),
   },
 }));
@@ -57,11 +95,37 @@ async function renderResultScreen() {
   });
 }
 
+/** Runs the newest Android back handler, as the system does. */
+function pressHardwareBack(): boolean | null | undefined {
+  const calls = jest.mocked(BackHandler.addEventListener).mock.calls;
+  const handler = calls[calls.length - 1]?.[1] as (() => boolean | null | undefined) | undefined;
+  return handler?.();
+}
+
 describe('ResultScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     clearPhotoHandoff();
     mockRouter.canGoBack.mockReturnValue(true);
+    mockEngine.status = { state: 'ready', loadMs: 1 };
+    jest.spyOn(BackHandler, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+    mockAdd.mockImplementation(async (record) => record);
+    useHistoryStore.setState({ add: mockAdd as never });
+    mockAnalyzePhoto.mockImplementation(async (uri) => ({
+      imageOriginalUri: uri,
+      imageCropUri: 'file:///crop.jpg',
+      detection: {
+        box: { x: 0, y: 0, width: 10, height: 10 },
+        confidence: 0.9,
+        label: 'ocular-mucosa',
+      },
+      classification: {
+        recommendation: 'nao_vermifugar',
+        confidence: 0.8,
+        rawClass: 'not_deworm',
+      },
+      timings: { prepareMs: 0, detectMs: 0, cropMs: 0, classifyMs: 0 },
+    }));
   });
 
   afterEach(() => {
@@ -111,18 +175,96 @@ describe('ResultScreen', () => {
     expect(screen.getByText('Usar 3 fotos')).toBeOnTheScreen();
   });
 
-  it('shows pending migration toast when pressing Usar foto', async () => {
-    putPhotoHandoff({
-      source: 'camera',
-      photos: [{ uri: 'file:///one.jpg', width: 800, height: 800 }],
-    });
-
+  it('analyses the photo and saves it with the animal data', async () => {
+    putPhotoHandoff({ source: 'gallery', photos: [photo('one')] });
     await renderResultScreen();
     await fireEvent.press(screen.getByText('Usar foto'));
 
+    expect(await screen.findByText('Não Vermifugar')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Identificação do Animal'), ' 42 ');
+    await fireEvent.press(screen.getByText('Salvar análise'));
+
+    await waitFor(() =>
+      expect(mockRouter.replace).toHaveBeenCalledWith({
+        pathname: '/result/[id]',
+        params: { id: 'new-id' },
+      })
+    );
+    expect(mockAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'new-id',
+        animalId: '42',
+        species: 'ovino',
+        imageOriginalUri: 'file:///one.jpg',
+        imageCropUri: 'file:///crop.jpg',
+      })
+    );
+  });
+
+  it('keeps the result on screen when saving fails', async () => {
+    mockAdd.mockRejectedValueOnce(new Error('disk full'));
+    putPhotoHandoff({ source: 'camera', photos: [photo('one')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+    await fireEvent.press(await screen.findByText('Salvar análise'));
+
     expect(
-      await screen.findByText('A análise ainda está sendo migrada do PWA.')
+      await screen.findByText('Não foi possível salvar a análise. Tente novamente.')
     ).toBeOnTheScreen();
+    expect(screen.getByText('Salvar análise')).toBeOnTheScreen();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it('goes through several photos and opens the history at the end', async () => {
+    putPhotoHandoff({ source: 'gallery', photos: [photo('one'), photo('two')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar 2 fotos'));
+
+    expect(await screen.findByText('Foto 1 de 2')).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByText('Salvar e ir para próxima'));
+    expect(await screen.findByText('Foto 2 de 2')).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByText('Pular esta foto'));
+
+    expect(mockAdd).toHaveBeenCalledTimes(1);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/history');
+  });
+
+  it('explains a photo without mucosa and lets the user retake it', async () => {
+    mockAnalyzePhoto.mockRejectedValueOnce(new AnalysisError('no-mucosa'));
+    putPhotoHandoff({ source: 'camera', photos: [photo('one')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+
+    expect(await screen.findByText('Mucosa não encontrada')).toBeOnTheScreen();
+    expect(screen.queryByText('Tentar novamente')).toBeNull();
+    await fireEvent.press(screen.getByText('Refazer'));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/camera');
+  });
+
+  it('restarts the engine when the models could not be downloaded', async () => {
+    mockEngine.status = { state: 'failed', error: new ModelsUnavailableError() };
+    putPhotoHandoff({ source: 'camera', photos: [photo('one')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+
+    expect(await screen.findByText('Não foi possível baixar os modelos')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Tentar novamente'));
+    expect(mockEngine.restart).toHaveBeenCalledTimes(1);
+    expect(mockAnalyzePhoto).not.toHaveBeenCalled();
+  });
+
+  it('asks before discarding an unsaved result', async () => {
+    putPhotoHandoff({ source: 'camera', photos: [photo('one')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+    await screen.findByText('Salvar análise');
+
+    await act(async () => {
+      expect(pressHardwareBack()).toBe(true);
+    });
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    await fireEvent.press(await screen.findByText('Descartar'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
   it('replaces to /camera when pressing Refazer with camera source', async () => {

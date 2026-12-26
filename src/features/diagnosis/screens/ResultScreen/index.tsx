@@ -13,11 +13,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStyles, useTheme } from 'tempest-react-native-sdk';
-import { AppBar, Button, EmptyState, ThemedText, useToast } from 'tempest-react-native-sdk/ui';
+import { AppBar, Button, EmptyState, ThemedText } from 'tempest-react-native-sdk/ui';
 
 import { routes } from '@/core/constants';
 import { useGalleryPicker } from '@/shared/hooks/useGalleryPicker';
 
+import { AnalysisFlow } from '../../components/AnalysisFlow';
 import { RESULT_TEXTS } from '../../data';
 import {
   clearPhotoHandoff,
@@ -26,6 +27,7 @@ import {
   type PhotoHandoff,
   putPhotoHandoff,
 } from '../../photoHandoff';
+import { useVisionEngine } from '../../vision';
 import { createStyles } from './styles.module';
 
 const FOOTER_HORIZONTAL_PADDING = 20;
@@ -35,16 +37,18 @@ const FOOTER_BOTTOM_MIN_PADDING = 16;
  * Photo preview screen for both camera captures and gallery selections.
  *
  * Reads the pending in-memory handoff once on mount, clears it on unmount,
- * and allows retaking from the same origin or proceeding to analysis.
+ * and allows retaking from the same origin or proceeding to analysis. The vision
+ * engine starts with the preview, so it is usually ready when the user confirms.
  */
 export function ResultScreen() {
   const theme = useTheme();
   const styles = useStyles(createStyles);
-  const toast = useToast();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
   const [handoff, setHandoff] = useState<PhotoHandoff | null>(() => peekPhotoHandoff());
+  const engine = useVisionEngine();
+  const [analyzing, setAnalyzing] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [pagerWidth, setPagerWidth] = useState(windowWidth);
   const listRef = useRef<FlatList<Photo>>(null);
@@ -73,6 +77,7 @@ export function ResultScreen() {
     putPhotoHandoff(nextHandoff);
     setHandoff(nextHandoff);
     setCurrentIndex(0);
+    setAnalyzing(false);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, []);
 
@@ -85,10 +90,6 @@ export function ResultScreen() {
     }
     void openGallery();
   }, [handoff?.source, openGallery]);
-
-  const handleUsePhotos = useCallback(() => {
-    toast.info(RESULT_TEXTS.analysisPending);
-  }, [toast]);
 
   const handlePagerLayout = useCallback((event: LayoutChangeEvent) => {
     const measuredWidth = event.nativeEvent.layout.width;
@@ -118,8 +119,8 @@ export function ResultScreen() {
     [pagerWidth]
   );
 
-  return (
-    <View style={styles.page}>
+  const preview = (
+    <>
       <AppBar title={RESULT_TEXTS.appBarTitle} showBack onBack={handleBack} />
 
       {photos.length === 0 ? (
@@ -184,12 +185,29 @@ export function ResultScreen() {
               label={RESULT_TEXTS.confirmLabel(photos.length)}
               variant="primary"
               size="lg"
-              onPress={handleUsePhotos}
+              onPress={() => setAnalyzing(true)}
               style={styles.actionButton}
             />
           </View>
         </>
       )}
+    </>
+  );
+
+  // `engine.page` keeps the same place in both states: moving it would reload the models.
+  return (
+    <View style={styles.page}>
+      {analyzing && photos.length > 0 ? (
+        <AnalysisFlow
+          photos={photos}
+          engine={engine}
+          onRetake={handleRetake}
+          onExit={handleBack}
+        />
+      ) : (
+        preview
+      )}
+      {engine.page}
     </View>
   );
 }
