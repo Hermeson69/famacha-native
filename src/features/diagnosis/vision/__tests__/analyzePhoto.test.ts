@@ -5,6 +5,7 @@ import type { EngineReply } from '../types';
 import type { RunJob } from '../useVisionEngine';
 
 jest.mock('../useVisionEngine', () => ({}));
+jest.mock('../imageSize', () => ({ readImageSize: () => mockInfo() }));
 
 const mockInfo = jest.fn<() => Promise<{ width: number; height: number }>>();
 const mockLuminance = jest.fn<() => Promise<number>>();
@@ -12,7 +13,6 @@ const mockResize = jest.fn<(uri: string, options: { width: number }) => Promise<
 const mockCrop = jest.fn<(uri: string, box: unknown) => Promise<unknown>>();
 
 jest.mock('tempest-react-native-sdk/imaging', () => ({
-  readImageInfo: () => mockInfo(),
   measurePhotoLuminance: () => mockLuminance(),
   resizeImage: (uri: string, options: { width: number }) => mockResize(uri, options),
   cropImage: (uri: string, box: unknown) => mockCrop(uri, box),

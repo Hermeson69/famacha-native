@@ -1,9 +1,4 @@
-import {
-  cropImage,
-  measurePhotoLuminance,
-  readImageInfo,
-  resizeImage,
-} from 'tempest-react-native-sdk/imaging';
+import { cropImage, measurePhotoLuminance, resizeImage } from 'tempest-react-native-sdk/imaging';
 
 import type { AnalysisRecord, BoundingBox, Detection } from '@/features/history';
 
@@ -15,6 +10,7 @@ import {
   MIN_SOURCE_SIDE,
   RELIABLE_SOURCE_SIDE,
 } from './constants';
+import { readImageSize } from './imageSize';
 import { decideRecommendation } from './recommendation';
 import type { EngineReply, PageBox } from './types';
 import type { RunJob } from './useVisionEngine';
@@ -70,7 +66,7 @@ function assertReply(reply: EngineReply): void {
  */
 export async function analyzePhoto(uri: string, run: RunJob): Promise<PhotoAnalysis> {
   const start = Date.now();
-  const source = await readImageInfo(uri);
+  const source = await readImageSize(uri);
   if (!isPositiveFinite(source.width) || !isPositiveFinite(source.height)) {
     throw new AnalysisError('unreadable', `Unreadable image size: ${source.width}x${source.height}`);
   }

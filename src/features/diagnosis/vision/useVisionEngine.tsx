@@ -116,7 +116,7 @@ export function useVisionEngine() {
       importantForAccessibility="no-hide-descendants">
       <VisionPage
         key={attempt}
-        dom={{ style: styles.page, scrollEnabled: false }}
+        dom={PAGE_OPTIONS}
         job={job}
         readChunk={readChunk}
         onReady={handleReady}
@@ -134,3 +134,8 @@ const styles = StyleSheet.create({
   hidden: { position: 'absolute', bottom: 0, right: 0, width: 1, height: 1, opacity: 0.01 },
   page: { width: 1, height: 1 },
 });
+
+// Expo sends the first props before the native view exists. Its default web view
+// rejects that call with an uncaught error; `react-native-webview` does not, and
+// the props are sent again when the page is ready.
+const PAGE_OPTIONS = { style: styles.page, scrollEnabled: false, useExpoDOMWebView: false };
