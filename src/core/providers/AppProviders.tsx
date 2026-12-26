@@ -3,6 +3,7 @@ import { AppProviders as TempestAppProviders } from 'tempest-react-native-sdk';
 
 import { BRAND_THEME_OVERRIDES } from '@/styles';
 
+import { SessionExpiredNotice } from './SessionExpiredNotice';
 import { SystemBarsSync } from './SystemBarsSync';
 
 /**
@@ -20,6 +21,7 @@ export function AppProviders({ children }: PropsWithChildren) {
       theme={{ defaultTheme: 'system', themeOverrides: BRAND_THEME_OVERRIDES }}
       toast={{ showAccentBorder: false }}>
       <SystemBarsSync />
+      <SessionExpiredNotice />
       {children}
     </TempestAppProviders>
   );
