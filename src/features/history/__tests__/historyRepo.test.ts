@@ -1,0 +1,365 @@
+import { afterAll, afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+
+import type { NewAnalysisRecord } from '../types';
+
+jest.mock('expo-sqlite', () => jest.requireActual('../../../../jest/fakeSqlite'));
+jest.mock('expo-file-system', () => jest.requireActual('../../../../jest/fakeFileSystem'));
+
+const fakeSqlite = jest.requireActual<{
+  __resetSqlite: () => void;
+  __cleanupSqlite: () => void;
+}>('../../../../jest/fakeSqlite');
+
+const fakeFs = jest.requireActual<{
+  File: new (...uris: string[]) => {
+    uri: string;
+    name: string;
+    exists: boolean;
+    writeSync(content: string): void;
+    text(): Promise<string>;
+    delete(): void;
+  };
+  __resetFileSystem: () => void;
+  __setDocumentRoot: (nextRoot: string) => void;
+  __setCopyFailure: (predicate: ((src: string, dst: string) => boolean) | null) => void;
+  __listFiles: () => string[];
+}>('../../../../jest/fakeFileSystem');
+
+function makeNewRecord(overrides: Partial<NewAnalysisRecord> = {}): NewAnalysisRecord {
+  return {
+    id: 'rec-1',
+    createdAt: 1735200000000,
+    imageOriginalUri: null,
+    imageCropUri: null,
+    detection: {
+      box: { x: 10, y: 20, width: 100, height: 80 },
+      confidence: 0.91,
+      label: 'ocular-mucosa',
+    },
+    classification: {
+      recommendation: 'vermifugar',
+      confidence: 0.94,
+      rawClass: 'deworm',
+      famachaScore: 4,
+    },
+    animalId: 'OV-104',
+    species: 'ovino',
+    vetScore: null,
+    notes: 'Lote norte',
+    ...overrides,
+  };
+}
+
+function loadStorage() {
+  return jest.requireActual<typeof import('../storage')>('../storage');
+}
+
+function loadDatabase() {
+  return jest.requireActual<typeof import('../storage/database')>('../storage/database');
+}
+
+describe('HistoryRepo', () => {
+  beforeEach(() => {
+    jest.resetModules();
+    fakeSqlite.__resetSqlite();
+    fakeFs.__resetFileSystem();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  afterAll(() => {
+    fakeSqlite.__cleanupSqlite();
+  });
+
+  it('saves and reads back a record, including after reopening the database', async () => {
+    const orig = new fakeFs.File('file:///cache/cam-orig.jpg');
+    const crop = new fakeFs.File('file:///cache/cam-crop.png');
+    orig.writeSync('original-bytes');
+    crop.writeSync('crop-bytes');
+
+    const { HistoryRepo } = loadStorage();
+    const { getDatabase } = loadDatabase();
+    const saved = await HistoryRepo.save(
+      makeNewRecord({
+        imageOriginalUri: orig.uri,
+        imageCropUri: crop.uri,
+      })
+    );
+
+    expect(saved.updatedAt).toBe(saved.createdAt);
+    expect(saved.imageOriginalUri).toBe('file:///documents/analyses/rec-1-original.jpg');
+    expect(saved.imageCropUri).toBe('file:///documents/analyses/rec-1-crop.png');
+    expect(await new fakeFs.File(saved.imageOriginalUri!).text()).toBe('original-bytes');
+    expect(await new fakeFs.File(saved.imageCropUri!).text()).toBe('crop-bytes');
+
+    const db = await getDatabase();
+    await db.closeAsync();
+    jest.resetModules();
+
+    const { HistoryRepo: ReopenedRepo } = loadStorage();
+    const found = await ReopenedRepo.getById('rec-1');
+    expect(found).toEqual(saved);
+  });
+
+  it('keeps the record image intact when the cache source file is deleted', async () => {
+    const orig = new fakeFs.File('file:///cache/temp-orig.jpg');
+    const crop = new fakeFs.File('file:///cache/temp-crop.jpg');
+    orig.writeSync('orig-data');
+    crop.writeSync('crop-data');
+
+    const { HistoryRepo } = loadStorage();
+    const saved = await HistoryRepo.save(
+      makeNewRecord({ imageOriginalUri: orig.uri, imageCropUri: crop.uri })
+    );
+
+    orig.delete();
+    crop.delete();
+
+    const found = await HistoryRepo.getById('rec-1');
+    expect(found?.imageOriginalUri).toBe(saved.imageOriginalUri);
+    expect(found?.imageCropUri).toBe(saved.imageCropUri);
+    expect(new fakeFs.File(found!.imageOriginalUri!).exists).toBe(true);
+    expect(await new fakeFs.File(found!.imageCropUri!).text()).toBe('crop-data');
+  });
+
+  it('updates photo URI prefix when document root changes while keeping the same file', async () => {
+    const orig = new fakeFs.File('file:///cache/orig.jpg');
+    orig.writeSync('persistent-photo');
+
+    const { HistoryRepo } = loadStorage();
+    await HistoryRepo.save(makeNewRecord({ imageOriginalUri: orig.uri }));
+
+    fakeFs.__setDocumentRoot('file:///var/mobile/Containers/Data/Application/NEW-UUID/Documents');
+
+    const found = await HistoryRepo.getById('rec-1');
+    expect(found?.imageOriginalUri).toBe(
+      'file:///var/mobile/Containers/Data/Application/NEW-UUID/Documents/analyses/rec-1-original.jpg'
+    );
+    expect(await new fakeFs.File(found!.imageOriginalUri!).text()).toBe('persistent-photo');
+  });
+
+  it('leaves no record and no copied file when copying the crop fails', async () => {
+    const orig = new fakeFs.File('file:///cache/orig.jpg');
+    const crop = new fakeFs.File('file:///cache/crop.jpg');
+    orig.writeSync('orig-data');
+    crop.writeSync('crop-data');
+
+    fakeFs.__setCopyFailure((src) => src === crop.uri);
+
+    const { HistoryRepo } = loadStorage();
+    await expect(
+      HistoryRepo.save(makeNewRecord({ imageOriginalUri: orig.uri, imageCropUri: crop.uri }))
+    ).rejects.toThrow();
+
+    expect(await HistoryRepo.list()).toEqual([]);
+    expect(
+      fakeFs.__listFiles().filter((uri) => uri.startsWith('file:///documents/'))
+    ).toEqual([]);
+  });
+
+  it('rejects duplicate id and keeps the existing record photos intact', async () => {
+    const orig1 = new fakeFs.File('file:///cache/orig1.jpg');
+    const crop1 = new fakeFs.File('file:///cache/crop1.jpg');
+    orig1.writeSync('first-orig');
+    crop1.writeSync('first-crop');
+
+    const orig2 = new fakeFs.File('file:///cache/orig2.jpg');
+    const crop2 = new fakeFs.File('file:///cache/crop2.jpg');
+    orig2.writeSync('second-orig');
+    crop2.writeSync('second-crop');
+
+    const { HistoryRepo } = loadStorage();
+    const first = await HistoryRepo.save(
+      makeNewRecord({ id: 'dup-id', imageOriginalUri: orig1.uri, imageCropUri: crop1.uri })
+    );
+
+    await expect(
+      HistoryRepo.save(
+        makeNewRecord({ id: 'dup-id', imageOriginalUri: orig2.uri, imageCropUri: crop2.uri })
+      )
+    ).rejects.toThrow();
+
+    expect(await new fakeFs.File(first.imageOriginalUri!).text()).toBe('first-orig');
+    expect(await new fakeFs.File(first.imageCropUri!).text()).toBe('first-crop');
+  });
+
+  it('lists records newest first and skips rows with invalid JSON payload', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { HistoryRepo } = loadStorage();
+    const { getDatabase } = loadDatabase();
+
+    await HistoryRepo.save(makeNewRecord({ id: 'older', createdAt: 1000 }));
+    await HistoryRepo.save(makeNewRecord({ id: 'newer', createdAt: 3000 }));
+    await HistoryRepo.save(makeNewRecord({ id: 'middle', createdAt: 2000 }));
+
+    const db = await getDatabase();
+    await db.runAsync(
+      'INSERT INTO analyses (id, created_at, updated_at, payload) VALUES (?, ?, ?, ?)',
+      ['corrupted', 5000, 5000, '{invalid-json']
+    );
+
+    const listed = await HistoryRepo.list();
+    expect(listed.map((r) => r.id)).toEqual(['newer', 'middle', 'older']);
+    expect(warnSpy).toHaveBeenCalled();
+  });
+
+  it('skips rows with valid JSON but invalid schema fields without dropping valid rows', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { HistoryRepo } = loadStorage();
+    const { getDatabase } = loadDatabase();
+
+    await HistoryRepo.save(makeNewRecord({ id: 'valid-rec', createdAt: 1000 }));
+
+    const db = await getDatabase();
+    const basePayload = {
+      id: 'bad',
+      createdAt: 2000,
+      updatedAt: 2000,
+      imageOriginalFile: null,
+      imageCropFile: null,
+      detection: null,
+      classification: {
+        recommendation: 'vermifugar',
+        confidence: 0.9,
+        rawClass: 'deworm',
+      },
+      animalId: 'OV-1',
+      species: 'ovino',
+      vetScore: null,
+      notes: '',
+    };
+
+    const invalidPayloads = [
+      {
+        ...basePayload,
+        id: 'bad-rec',
+        classification: { ...basePayload.classification, recommendation: 'talvez' },
+      },
+      {
+        ...basePayload,
+        id: 'bad-conf',
+        classification: { ...basePayload.classification, confidence: null },
+      },
+      {
+        ...basePayload,
+        id: 'bad-raw',
+        classification: { recommendation: 'vermifugar', confidence: 0.9 },
+      },
+      {
+        ...basePayload,
+        id: 'bad-det',
+        detection: 'invalid-string',
+      },
+      {
+        ...basePayload,
+        id: 'bad-vet-high',
+        vetScore: 6,
+      },
+      {
+        ...basePayload,
+        id: 'bad-vet-float',
+        vetScore: 2.5,
+      },
+    ];
+
+    for (const payload of invalidPayloads) {
+      await db.runAsync(
+        'INSERT INTO analyses (id, created_at, updated_at, payload) VALUES (?, ?, ?, ?)',
+        [payload.id, payload.createdAt, payload.updatedAt, JSON.stringify(payload)]
+      );
+    }
+
+    const listed = await HistoryRepo.list();
+    expect(listed.map((r) => r.id)).toEqual(['valid-rec']);
+    expect(warnSpy).toHaveBeenCalledTimes(invalidPayloads.length);
+  });
+
+  it('updates only patched fields and updatedAt, returning null for missing id', async () => {
+    const { HistoryRepo } = loadStorage();
+    const saved = await HistoryRepo.save(
+      makeNewRecord({
+        id: 'rec-edit',
+        createdAt: 1000,
+        animalId: 'OV-001',
+        species: 'ovino',
+        vetScore: null,
+        notes: 'inicial',
+      })
+    );
+
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(9000);
+    const updated = await HistoryRepo.update('rec-edit', {
+      animalId: 'CP-999',
+      species: 'caprino',
+    });
+    nowSpy.mockRestore();
+
+    expect(updated).toEqual({
+      ...saved,
+      animalId: 'CP-999',
+      species: 'caprino',
+      updatedAt: 9000,
+    });
+    expect(await HistoryRepo.getById('rec-edit')).toEqual(updated);
+    expect(await HistoryRepo.update('missing-id', { animalId: 'X' })).toBeNull();
+  });
+
+  it('removes row and photos, ignoring missing files', async () => {
+    const orig = new fakeFs.File('file:///cache/orig.jpg');
+    const crop = new fakeFs.File('file:///cache/crop.jpg');
+    orig.writeSync('orig');
+    crop.writeSync('crop');
+
+    const { HistoryRepo } = loadStorage();
+    const saved = await HistoryRepo.save(
+      makeNewRecord({ imageOriginalUri: orig.uri, imageCropUri: crop.uri })
+    );
+
+    // Delete crop beforehand to ensure missing file is not an error
+    new fakeFs.File(saved.imageCropUri!).delete();
+
+    await HistoryRepo.remove('rec-1');
+
+    expect(await HistoryRepo.getById('rec-1')).toBeNull();
+    expect(new fakeFs.File(saved.imageOriginalUri!).exists).toBe(false);
+    expect(new fakeFs.File(saved.imageCropUri!).exists).toBe(false);
+  });
+
+  it('supports ids containing %, / and single quote', async () => {
+    const orig = new fakeFs.File('file:///cache/photo');
+    orig.writeSync('no-ext-photo');
+
+    const { HistoryRepo } = loadStorage();
+    const specialId = "rec%100/a'b";
+    const saved = await HistoryRepo.save(
+      makeNewRecord({ id: specialId, imageOriginalUri: orig.uri })
+    );
+
+    expect(saved.imageOriginalUri).toBeTruthy();
+    expect(new fakeFs.File(saved.imageOriginalUri!).name).toBe(
+      `${encodeURIComponent(specialId)}-original.jpg`
+    );
+    expect(await HistoryRepo.getById(specialId)).toEqual(saved);
+    expect(await new fakeFs.File(saved.imageOriginalUri!).text()).toBe('no-ext-photo');
+
+    await HistoryRepo.remove(specialId);
+    expect(await HistoryRepo.getById(specialId)).toBeNull();
+    expect(new fakeFs.File(saved.imageOriginalUri!).exists).toBe(false);
+  });
+
+  it('handles records with null photos', async () => {
+    const { HistoryRepo } = loadStorage();
+    const saved = await HistoryRepo.save(
+      makeNewRecord({ id: 'no-photos', imageOriginalUri: null, imageCropUri: null })
+    );
+
+    expect(saved.imageOriginalUri).toBeNull();
+    expect(saved.imageCropUri).toBeNull();
+    expect(await HistoryRepo.getById('no-photos')).toEqual(saved);
+
+    await HistoryRepo.remove('no-photos');
+    expect(await HistoryRepo.getById('no-photos')).toBeNull();
+  });
+});

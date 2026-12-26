@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import React from 'react';
 import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
+import { ToastProvider } from 'tempest-react-native-sdk/ui';
 
-import * as recordsModule from '../records';
+import { useHistoryStore } from '../historyStore';
 import { AnalysisDetailScreen } from '../screens/AnalysisDetailScreen';
-import type { AnalysisRecord } from '../types';
+import type { AnalysisPatch, AnalysisRecord, NewAnalysisRecord } from '../types';
 
 const mockRouter = {
   replace: jest.fn(),
@@ -37,12 +39,36 @@ jest.mock('expo-image', () => {
   };
 });
 
+const mockRepo = {
+  list: jest.fn<() => Promise<AnalysisRecord[]>>(),
+  getById: jest.fn<(id: string) => Promise<AnalysisRecord | null>>(),
+  save: jest.fn<(record: NewAnalysisRecord) => Promise<AnalysisRecord>>(),
+  update: jest.fn<(id: string, patch: AnalysisPatch) => Promise<AnalysisRecord | null>>(),
+  remove: jest.fn<(id: string) => Promise<void>>(),
+};
+
+jest.mock('../storage', () => ({
+  HistoryRepo: {
+    list: () => mockRepo.list(),
+    getById: (id: string) => mockRepo.getById(id),
+    save: (record: NewAnalysisRecord) => mockRepo.save(record),
+    update: (id: string, patch: AnalysisPatch) => mockRepo.update(id, patch),
+    remove: (id: string) => mockRepo.remove(id),
+  },
+}));
+
 const PENDING_RECORD: AnalysisRecord = {
   id: 'rec%100',
   createdAt: new Date(2026, 2, 31, 15, 24).getTime(),
+  updatedAt: new Date(2026, 2, 31, 15, 24).getTime(),
   imageOriginalUri: 'file:///original.jpg',
   imageCropUri: 'file:///crop.jpg',
-  classification: { recommendation: 'vermifugar', confidence: 0.942 },
+  detection: null,
+  classification: {
+    recommendation: 'vermifugar',
+    confidence: 0.942,
+    rawClass: 'deworm',
+  },
   animalId: 'OV-104',
   species: 'ovino',
   vetScore: null,
@@ -55,30 +81,62 @@ const VALIDATED_RECORD: AnalysisRecord = {
   vetScore: 4,
 };
 
+function TestToastWrapper({ children }: React.PropsWithChildren) {
+  return <ToastProvider>{children}</ToastProvider>;
+}
+
+async function renderDetailScreen() {
+  return renderWithTempestProviders(<AnalysisDetailScreen />, {
+    wrapper: TestToastWrapper,
+  });
+}
+
 describe('AnalysisDetailScreen', () => {
+  const originalDev = (globalThis as { __DEV__?: boolean }).__DEV__;
+
   beforeEach(() => {
     jest.clearAllMocks();
+    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
     mockSearchParams = { id: 'rec%100' };
     mockRouter.canGoBack.mockReturnValue(true);
-    jest.spyOn(recordsModule, 'getRecordById').mockImplementation((id) => {
-      if (id === 'rec%100') return PENDING_RECORD;
-      if (id === 'rec-2') return VALIDATED_RECORD;
-      return null;
-    });
+    useHistoryStore.setState({ records: [], status: 'idle' });
+    mockRepo.list.mockResolvedValue([PENDING_RECORD, VALIDATED_RECORD]);
   });
 
   afterEach(() => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = originalDev;
     jest.restoreAllMocks();
   });
 
-  it('handles an id containing %, shows recommendation, confidence, animal, species card, date, and pending scale', async () => {
-    await renderWithTempestProviders(<AnalysisDetailScreen />);
+  it('shows a spinner while loading and only displays Análise não encontrada when ready', async () => {
+    mockSearchParams = { id: 'missing-id' };
+    let resolveList!: (value: AnalysisRecord[]) => void;
+    mockRepo.list.mockImplementationOnce(
+      () =>
+        new Promise<AnalysisRecord[]>((resolve) => {
+          resolveList = resolve;
+        })
+    );
 
+    await renderDetailScreen();
+
+    expect(screen.getByRole('status')).toBeOnTheScreen();
+    expect(screen.queryByText('Análise não encontrada')).toBeNull();
+
+    resolveList([PENDING_RECORD]);
+
+    expect(await screen.findByText('Análise não encontrada')).toBeOnTheScreen();
+  });
+
+  it('handles an id containing %, shows recommendation, confidence, animal field, species buttons, date, and pending scale', async () => {
+    await renderDetailScreen();
+
+    expect(await screen.findByDisplayValue('OV-104')).toBeOnTheScreen();
     expect(screen.getByText('Resultados da Análise')).toBeOnTheScreen();
     expect(screen.getAllByText('Vermifugar').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('94,20%')).toBeOnTheScreen();
-    expect(screen.getByText('OV-104')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Ovino, selecionado')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Ovino' })).toBeSelected();
+    expect(screen.getByRole('button', { name: 'Caprino' })).not.toBeSelected();
     expect(screen.getByText('31/03/2026 às 15:24')).toBeOnTheScreen();
     expect(screen.getByText('Animal em observação')).toBeOnTheScreen();
     expect(screen.getByText('OPINIÃO DO ANALISTA')).toBeOnTheScreen();
@@ -89,16 +147,16 @@ describe('AnalysisDetailScreen', () => {
   it('shows the marked FAMACHA scale level without Pendente when vetScore is set', async () => {
     mockSearchParams = { id: 'rec-2' };
 
-    await renderWithTempestProviders(<AnalysisDetailScreen />);
+    await renderDetailScreen();
 
-    expect(screen.getByLabelText('FAMACHA do analista: 4 de 5')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('FAMACHA do analista: 4 de 5')).toBeOnTheScreen();
     expect(screen.queryByText('Pendente')).toBeNull();
   });
 
   it('switches image between Original and Recorte and navigates home on Voltar ao Início', async () => {
-    await renderWithTempestProviders(<AnalysisDetailScreen />);
+    await renderDetailScreen();
 
-    expect(screen.getByTestId('detail-image:file:///original.jpg')).toBeOnTheScreen();
+    expect(await screen.findByTestId('detail-image:file:///original.jpg')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Recorte' }));
 
@@ -112,11 +170,193 @@ describe('AnalysisDetailScreen', () => {
   it('shows empty state when record id is not found and navigates back to history', async () => {
     mockSearchParams = { id: 'unknown-id' };
 
-    await renderWithTempestProviders(<AnalysisDetailScreen />);
+    await renderDetailScreen();
 
-    expect(screen.getByText('Análise não encontrada')).toBeOnTheScreen();
+    expect(await screen.findByText('Análise não encontrada')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByText('Voltar ao histórico'));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/history');
+  });
+
+  it('saves trimmed animalId and updated species, shows toast, and disables save until further changes', async () => {
+    const updatedRecord: AnalysisRecord = {
+      ...PENDING_RECORD,
+      animalId: 'CP-500',
+      species: 'caprino',
+      updatedAt: 9999,
+    };
+    mockRepo.update.mockResolvedValueOnce(updatedRecord);
+
+    await renderDetailScreen();
+    const input = await screen.findByLabelText('Identificação do Animal');
+    const saveButton = screen.getByRole('button', { name: 'Salvar alterações' });
+    expect(saveButton).toBeDisabled();
+
+    await fireEvent.changeText(input, '  CP-500  ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Caprino' }));
+    expect(saveButton).not.toBeDisabled();
+
+    await fireEvent.press(saveButton);
+
+    await waitFor(() => {
+      expect(mockRepo.update).toHaveBeenCalledWith('rec%100', {
+        animalId: 'CP-500',
+        species: 'caprino',
+      });
+    });
+    expect(await screen.findByText('Análise atualizada.')).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('CP-500')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
+  });
+
+  it('validates the 50-character maximum on Identificação do Animal', async () => {
+    await renderDetailScreen();
+    const input = await screen.findByLabelText('Identificação do Animal');
+
+    await fireEvent.changeText(input, 'A'.repeat(51));
+
+    expect(screen.getByText('Máximo de 50 caracteres')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
+    expect(mockRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('shows error toast and keeps typed input when saving fails', async () => {
+    mockRepo.update.mockRejectedValueOnce(new Error('disk full'));
+
+    await renderDetailScreen();
+    const input = await screen.findByLabelText('Identificação do Animal');
+
+    await fireEvent.changeText(input, 'OV-ERR');
+    await fireEvent.press(screen.getByRole('button', { name: 'Caprino' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(
+      await screen.findByText('Não foi possível salvar a análise. Tente novamente.')
+    ).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('OV-ERR')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Caprino' })).toBeSelected();
+  });
+
+  it('ignores double-press on Salvar alterações while save is in flight', async () => {
+    let resolveUpdate!: (value: AnalysisRecord | null) => void;
+    mockRepo.update.mockImplementationOnce(
+      () =>
+        new Promise<AnalysisRecord | null>((resolve) => {
+          resolveUpdate = resolve;
+        })
+    );
+
+    await renderDetailScreen();
+    const input = await screen.findByLabelText('Identificação do Animal');
+    await fireEvent.changeText(input, 'OV-999');
+
+    const saveButton = screen.getByRole('button', { name: 'Salvar alterações' });
+    await fireEvent.press(saveButton);
+    await fireEvent.press(saveButton);
+
+    expect(mockRepo.update).toHaveBeenCalledTimes(1);
+
+    resolveUpdate({ ...PENDING_RECORD, animalId: 'OV-999', updatedAt: 9000 });
+    expect(await screen.findByText('Análise atualizada.')).toBeOnTheScreen();
+  });
+
+  it('preserves text typed while save is in flight and keeps Salvar alterações enabled', async () => {
+    let resolveUpdate!: (value: AnalysisRecord | null) => void;
+    mockRepo.update.mockImplementationOnce(
+      () =>
+        new Promise<AnalysisRecord | null>((resolve) => {
+          resolveUpdate = resolve;
+        })
+    );
+
+    await renderDetailScreen();
+    const input = await screen.findByLabelText('Identificação do Animal');
+    await fireEvent.changeText(input, '  OV-200  ');
+
+    const saveButton = screen.getByRole('button', { name: 'Salvar alterações' });
+    await fireEvent.press(saveButton);
+
+    await fireEvent.changeText(input, 'OV-300');
+
+    resolveUpdate({ ...PENDING_RECORD, animalId: 'OV-200', updatedAt: 9000 });
+    expect(await screen.findByText('Análise atualizada.')).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('OV-300')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Salvar alterações' })).not.toBeDisabled();
+  });
+
+  it('deletes record on confirmation, shows toast, navigates to history, and does not flash not found', async () => {
+    mockRepo.remove.mockResolvedValueOnce();
+
+    await renderDetailScreen();
+    await screen.findByDisplayValue('OV-104');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir análise' }));
+    expect(screen.getByText('Excluir análise?')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'A análise e as fotos serão apagadas deste aparelho. Não é possível desfazer.'
+      )
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir' }));
+
+    await waitFor(() => {
+      expect(mockRepo.remove).toHaveBeenCalledWith('rec%100');
+    });
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/history');
+    expect(await screen.findByText('Análise excluída.')).toBeOnTheScreen();
+    expect(screen.queryByText('Análise não encontrada')).toBeNull();
+  });
+
+  it('closes confirmation dialog without deleting when pressing Cancelar', async () => {
+    await renderDetailScreen();
+    await screen.findByDisplayValue('OV-104');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir análise' }));
+    expect(screen.getByText('Excluir análise?')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+
+    await waitFor(() => expect(screen.queryByText('Excluir análise?')).toBeNull());
+    expect(mockRepo.remove).not.toHaveBeenCalled();
+  });
+
+  it('shows error toast and stays on screen when deletion fails', async () => {
+    mockRepo.remove.mockRejectedValueOnce(new Error('delete failed'));
+
+    await renderDetailScreen();
+    await screen.findByDisplayValue('OV-104');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir análise' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir' }));
+
+    expect(
+      await screen.findByText('Não foi possível excluir a análise. Tente novamente.')
+    ).toBeOnTheScreen();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('OV-104')).toBeOnTheScreen();
+  });
+
+  it('ignores double-press on Excluir while deletion is in flight', async () => {
+    let resolveRemove!: () => void;
+    mockRepo.remove.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveRemove = resolve;
+        })
+    );
+
+    await renderDetailScreen();
+    await screen.findByDisplayValue('OV-104');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir análise' }));
+    const confirmButton = screen.getByRole('button', { name: 'Excluir' });
+    await fireEvent.press(confirmButton);
+    await fireEvent.press(confirmButton);
+
+    expect(mockRepo.remove).toHaveBeenCalledTimes(1);
+
+    resolveRemove();
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/history'));
   });
 });

@@ -10,6 +10,8 @@ export const HISTORY_TEXTS = {
   emptyTitle: 'Nenhuma análise encontrada',
   emptyNoRecords: 'Capture uma imagem na Home para começar a registrar análises.',
   emptyNoMatch: 'Tente outro filtro ou termo de busca.',
+  errorTitle: 'Não foi possível abrir o histórico',
+  errorRetryLabel: 'Tentar novamente',
   filterSheet: {
     title: 'Filtrar Histórico',
     resetLabel: 'Redefinir',
@@ -33,7 +35,7 @@ export const HISTORY_TEXTS = {
   ],
 } as const;
 
-/** PT-BR copy for the read-only analysis detail screen. */
+/** PT-BR copy for the analysis detail screen. */
 export const DETAIL_TEXTS = {
   appBarTitle: 'Resultados da Análise',
   notFoundTitle: 'Análise não encontrada',
@@ -48,7 +50,19 @@ export const DETAIL_TEXTS = {
   confidenceLabel: 'Confiança do Modelo',
   additionalInfoTitle: 'Informações Adicionais',
   animalIdLabel: 'Identificação do Animal',
+  animalIdMaxError: 'Máximo de 50 caracteres',
   speciesLabel: 'Espécie do Animal',
+  saveButtonLabel: 'Salvar alterações',
+  saveSuccessToast: 'Análise atualizada.',
+  saveErrorToast: 'Não foi possível salvar a análise. Tente novamente.',
+  deleteActionLabel: 'Excluir análise',
+  deleteDialogTitle: 'Excluir análise?',
+  deleteDialogDescription:
+    'A análise e as fotos serão apagadas deste aparelho. Não é possível desfazer.',
+  deleteConfirmLabel: 'Excluir',
+  deleteCancelLabel: 'Cancelar',
+  deleteSuccessToast: 'Análise excluída.',
+  deleteErrorToast: 'Não foi possível excluir a análise. Tente novamente.',
   analyzedAtLabel: 'Data da análise',
   notesLabel: 'Observações',
   scaleTitle: 'OPINIÃO DO ANALISTA',
