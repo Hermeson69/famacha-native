@@ -228,14 +228,8 @@ export function PhotoStep({
         )}
 
         {outcome.state === 'running' ? (
-          <View style={styles.message} accessibilityLiveRegion="polite">
-            <Spinner size="lg" />
-            <ThemedText style={styles.title}>
-              {isReady ? ANALYSIS_TEXTS.analyzing : ANALYSIS_TEXTS.preparing}
-            </ThemedText>
-            {isReady ? null : (
-              <ThemedText style={styles.description}>{ANALYSIS_TEXTS.preparingHint}</ThemedText>
-            )}
+          <View style={styles.message}>
+            <Spinner size="lg" label={ANALYSIS_TEXTS.analyzing} />
           </View>
         ) : null}
 

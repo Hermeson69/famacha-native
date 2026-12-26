@@ -42,9 +42,8 @@ export const VISION_LAB_TEXTS = {
 export const ANALYSIS_TEXTS = {
   title: 'Resultados da Análise',
   step: (current: number, total: number) => `Foto ${current} de ${total}`,
-  preparing: 'Preparando a análise...',
-  preparingHint: 'Na primeira vez, os modelos são baixados e isso pode demorar um pouco.',
-  analyzing: 'Analisando a foto...',
+  /** Read by screen readers only; the screen shows just the spinner. */
+  analyzing: 'Analisando a foto',
   save: 'Salvar análise',
   saveAndNext: 'Salvar e ir para próxima',
   skip: 'Pular esta foto',

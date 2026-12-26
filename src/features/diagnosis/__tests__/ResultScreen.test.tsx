@@ -310,6 +310,16 @@ describe('ResultScreen', () => {
     expect(mockRouter.replace).toHaveBeenCalledWith('/camera');
   });
 
+  it('shows only a spinner while the models load', async () => {
+    mockEngine.status = { state: 'preparing' };
+    putPhotoHandoff({ source: 'camera', photos: [photo('one')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+
+    expect(await screen.findByLabelText('Analisando a foto')).toBeOnTheScreen();
+    expect(screen.queryByText(/Preparando|Analisando|modelos/)).toBeNull();
+  });
+
   it('restarts the engine when the models could not be downloaded', async () => {
     mockEngine.status = { state: 'failed', error: new ModelsUnavailableError() };
     putPhotoHandoff({ source: 'camera', photos: [photo('one')] });
