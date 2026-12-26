@@ -89,8 +89,8 @@ export const HistoryRepo: {
 
 **Passos:**
 
-- [ ] `jest/fakeSqlite.js`: `openDatabaseAsync` sobre `DatabaseSync` do `node:sqlite` (Node 26), com `execAsync`, `runAsync`, `getAllAsync`, `getFirstAsync` e parâmetros como array ou soltos; mais uma função para zerar. `jest/fakeFileSystem.js`: `File`, `Directory` e `Paths` em memória, com a mesma forma usada em `photos.ts`, uma raiz de documentos que o teste pode trocar e um modo de falhar na cópia.
-- [ ] Testes que falham, um por item:
+- [x] `jest/fakeSqlite.js`: `openDatabaseAsync` sobre `DatabaseSync` do `node:sqlite` (Node 26), com `execAsync`, `runAsync`, `getAllAsync`, `getFirstAsync` e parâmetros como array ou soltos; mais uma função para zerar. `jest/fakeFileSystem.js`: `File`, `Directory` e `Paths` em memória, com a mesma forma usada em `photos.ts`, uma raiz de documentos que o teste pode trocar e um modo de falhar na cópia.
+- [x] Testes que falham, um por item:
   - salva e lê de volta, inclusive depois de reabrir o banco;
   - apagar a foto de origem não afeta o registro;
   - trocar a raiz de documentos muda o começo da URI, e o arquivo é o mesmo;
@@ -101,7 +101,7 @@ export const HistoryRepo: {
   - `remove` apaga linha e arquivos; arquivo já ausente não é erro;
   - `id` com `%`, `/` e `'` funciona;
   - registro sem fotos (`null`) funciona.
-- [ ] Implementar e rodar o arquivo: tudo passa.
+- [x] Implementar e rodar o arquivo: tudo passa.
 
 ## Tarefa 2: store e exemplos
 
@@ -119,13 +119,13 @@ type HistoryState = {
 export const useHistoryStore = createStore<HistoryState>(...); // tempest-react-native-sdk/store
 ```
 
-- [ ] Testes que falham, com o repositório dublado:
+- [x] Testes que falham, com o repositório dublado:
   - `load` preenche e vai para `ready`; duas chamadas juntas leem uma vez; em `ready`, não relê;
   - falha vai para `error` sem rejeitar, e um novo `load` funciona;
   - `add` durante um `load` não some quando o `load` termina;
   - `add` mantém a ordem por `createdAt`; `update` e `remove` refletem na lista; falha do repositório rejeita e não altera a lista;
   - em `__DEV__` com banco vazio, grava os 8 exemplos uma vez por abertura do app: excluir todos não os traz de volta; fora de `__DEV__`, a lista fica vazia.
-- [ ] Implementar: tudo passa.
+- [x] Implementar: tudo passa.
 
 ## Tarefa 3: telas
 
@@ -138,10 +138,10 @@ export const useHistoryStore = createStore<HistoryState>(...); // tempest-react-
 - **Excluir:** ícone de lixeira nas `actions` do `AppBar`, rótulo `Excluir análise`, abre `ConfirmDialog` `variant="danger"` com título `Excluir análise?`, descrição `A análise e as fotos serão apagadas deste aparelho. Não é possível desfazer.` e botões `Excluir` / `Cancelar`. Sucesso: `toast.success('Análise excluída.')` e `router.dismissTo(routes.history)`, sem piscar "Análise não encontrada". Falha: `toast.error('Não foi possível excluir a análise. Tente novamente.')` e continua na tela.
 - Envolver o detalhe com `KeyboardAwareScreen` de `tempest-react-native-sdk/layouts`, para o teclado não cobrir o campo.
 
-- [ ] Adaptar os testes de tela para preencher o store, mantendo as asserções atuais (a identificação passa a ser lida no campo e a espécie nos botões), e acrescentar: carregando, erro com nova tentativa, salvar identificação e espécie, limite de 50, falha ao salvar, excluir com confirmação, cancelar, falha ao excluir e toque duplo em cada botão. Ver falhar.
-- [ ] Implementar: `npx jest src/features/history --maxWorkers=2` passa.
+- [x] Adaptar os testes de tela para preencher o store, mantendo as asserções atuais (a identificação passa a ser lida no campo e a espécie nos botões), e acrescentar: carregando, erro com nova tentativa, salvar identificação e espécie, limite de 50, falha ao salvar, excluir com confirmação, cancelar, falha ao excluir e toque duplo em cada botão. Ver falhar.
+- [x] Implementar: `npx jest src/features/history --maxWorkers=2` passa.
 
 ## Tarefa 4: README e conferência
 
-- [ ] README: árvore de `history` (`storage/`, store), tabela de status ("com dados de exemplo em desenvolvimento, gravados no aparelho; criação pela análise pendente") e `.env.example` na seção de como rodar.
-- [ ] `npx tsc --noEmit` e `npx expo lint` sem erros.
+- [x] README: árvore de `history` (`storage/`, store), tabela de status ("com dados de exemplo em desenvolvimento, gravados no aparelho; criação pela análise pendente") e `.env.example` na seção de como rodar.
+- [x] `npx tsc --noEmit` e `npx expo lint` sem erros.

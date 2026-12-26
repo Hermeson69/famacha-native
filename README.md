@@ -9,6 +9,7 @@ Stack: Expo SDK 58, React Native 0.88, React 19, Expo Router, TypeScript estrito
 
 ```bash
 npm install
+cp .env.example .env.local # opcional: ajuste as variáveis EXPO_PUBLIC_* para o ambiente
 npx expo start
 ```
 
@@ -41,6 +42,9 @@ src/
 │   └── providers/        AppProviders (SDK + tema da marca)
 ├── features/
 │   ├── diagnosis/        CameraScreen, ResultScreen, photoHandoff em memória
+│   ├── history/          Histórico e detalhe persistentes
+│   │   ├── storage/      database.ts (expo-sqlite), photos.ts (expo-file-system), historyRepo(.web).ts
+│   │   └── historyStore.ts store do SDK ligado ao repositório
 │   └── <feature>/
 │       ├── screens/<Screen>/ index.tsx + styles.module.ts
 │       ├── components/
@@ -80,6 +84,6 @@ src/
 | `/camera` | Câmera ✅ (permissão, flash e captura) |
 | `/result` | Prévia ✅ (somente prévia; análise por IA pendente) |
 | `/profile` | Perfil (tema + guia) — parcial |
-| `/history`, `/result/:id` | Histórico ✅ (com dados de exemplo em desenvolvimento) |
+| `/history`, `/result/:id` | Histórico ✅ (com dados de exemplo em desenvolvimento, gravados no aparelho; criação pela análise pendente) |
 | `/management` | placeholder |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |
