@@ -1,14 +1,12 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useStyles } from 'tempest-react-native-sdk';
-import { Button, Input, ThemedText } from 'tempest-react-native-sdk/ui';
+import { Button } from 'tempest-react-native-sdk/ui';
 
 import { DETAIL_TEXTS } from '../../data';
 import type { AnalysisPatch, AnalysisRecord, Species } from '../../types';
-import { SpeciesCards } from '../SpeciesCards';
+import { AnimalFields, isAnimalIdTooLong } from '../AnimalFields';
 import { createStyles } from './styles.module';
-
-const MAX_ANIMAL_ID_LENGTH = 50;
 
 type MetadataFormProps = {
   record: AnalysisRecord;
@@ -27,12 +25,10 @@ export function MetadataForm({ record, onSave }: MetadataFormProps) {
   const savingRef = useRef(false);
 
   const trimmedAnimalId = animalId.trim();
-  const tooLong = animalId.length > MAX_ANIMAL_ID_LENGTH;
+  const tooLong = isAnimalIdTooLong(animalId);
   const hasChanges =
     trimmedAnimalId !== record.animalId || species !== record.species;
   const canSave = hasChanges && !tooLong && !saving;
-
-  const selectedSpecies = useMemo(() => new Set<Species>([species]), [species]);
 
   const handleSave = useCallback(async () => {
     if (!canSave || savingRef.current) return;
@@ -56,20 +52,12 @@ export function MetadataForm({ record, onSave }: MetadataFormProps) {
 
   return (
     <View style={styles.container}>
-      <Input
-        label={DETAIL_TEXTS.animalIdLabel}
-        value={animalId}
-        onChangeText={setAnimalId}
-        error={tooLong ? DETAIL_TEXTS.animalIdMaxError : undefined}
-        returnKeyType="done"
+      <AnimalFields
+        animalId={animalId}
+        species={species}
+        onAnimalIdChange={setAnimalId}
+        onSpeciesChange={setSpecies}
       />
-
-      <View style={styles.speciesBlock}>
-        <ThemedText style={styles.speciesSectionLabel}>
-          {DETAIL_TEXTS.speciesLabel}
-        </ThemedText>
-        <SpeciesCards selected={selectedSpecies} onToggle={setSpecies} />
-      </View>
 
       <Button
         label={DETAIL_TEXTS.saveButtonLabel}

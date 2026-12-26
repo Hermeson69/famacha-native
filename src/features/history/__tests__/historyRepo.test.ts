@@ -185,6 +185,20 @@ describe('HistoryRepo', () => {
     expect(await new fakeFs.File(first.imageCropUri!).text()).toBe('first-crop');
   });
 
+  it('removes only the old development samples when upgrading the database', async () => {
+    const { HistoryRepo } = loadStorage();
+    await HistoryRepo.save(makeNewRecord({ id: 'sample-1' }));
+    await HistoryRepo.save(makeNewRecord({ id: 'sample-8' }));
+    await HistoryRepo.save(makeNewRecord({ id: 'real' }));
+    const db = await loadDatabase().getDatabase();
+    await db.execAsync('PRAGMA user_version = 1;');
+
+    jest.resetModules();
+
+    const records = await loadStorage().HistoryRepo.list();
+    expect(records.map((record) => record.id)).toEqual(['real']);
+  });
+
   it('lists records newest first and skips rows with invalid JSON payload', async () => {
     const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const { HistoryRepo } = loadStorage();

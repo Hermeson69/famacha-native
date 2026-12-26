@@ -1,16 +1,10 @@
 import { AlignLeftIcon } from '@solar-icons/react-native/linear/align-left';
-import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
-import { CloseCircleIcon } from '@solar-icons/react-native/linear/close-circle';
-import { GalleryIcon } from '@solar-icons/react-native/linear/gallery';
 import { Home2Icon } from '@solar-icons/react-native/linear/home-2';
 import { InboxIcon } from '@solar-icons/react-native/linear/inbox';
-import { ShieldCheckIcon } from '@solar-icons/react-native/linear/shield-check';
-import { ShieldWarningIcon } from '@solar-icons/react-native/linear/shield-warning';
 import { TrashBinTrashIcon } from '@solar-icons/react-native/linear/trash-bin-trash';
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStyles, useTheme } from 'tempest-react-native-sdk';
 import { KeyboardAwareScreen } from 'tempest-react-native-sdk/layouts';
@@ -27,26 +21,17 @@ import {
 
 import { routes } from '@/core/constants';
 
+import { AnalysisImageCard } from '../../components/AnalysisImageCard';
 import { FamachaScale } from '../../components/FamachaScale';
 import { MetadataForm } from '../../components/MetadataForm';
+import { RecommendationCard } from '../../components/RecommendationCard';
 import { DETAIL_TEXTS, HISTORY_TEXTS } from '../../data';
-import {
-  formatConfidence,
-  formatDateTime,
-  recommendationLabel,
-} from '../../format';
+import { formatDateTime } from '../../format';
 import { useHistoryStore } from '../../historyStore';
 import type { AnalysisPatch } from '../../types';
 import { createStyles } from './styles.module';
 
-type ImageView = 'original' | 'crop';
-
 const SCROLL_BOTTOM_MIN_PADDING = 24;
-
-const IMAGE_VIEW_OPTIONS: readonly { value: ImageView; label: string }[] = [
-  { value: 'original', label: DETAIL_TEXTS.originalLabel },
-  { value: 'crop', label: DETAIL_TEXTS.cropLabel },
-];
 
 /**
  * Editable analysis detail screen reached from history records (`/result/:id`).
@@ -65,7 +50,6 @@ export function AnalysisDetailScreen() {
   const update = useHistoryStore((state) => state.update);
   const remove = useHistoryStore((state) => state.remove);
 
-  const [view, setView] = useState<ImageView>('original');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState(false);
@@ -175,13 +159,6 @@ export function AnalysisDetailScreen() {
     );
   }
 
-  const activeImageUri =
-    view === 'original' ? record.imageOriginalUri : record.imageCropUri;
-  const isVermifugar = record.classification.recommendation === 'vermifugar';
-  const confidencePct = Math.min(
-    100,
-    Math.max(0, record.classification.confidence * 100)
-  );
   const notes = record.notes.trim();
 
   return (
@@ -211,116 +188,12 @@ export function AnalysisDetailScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
-          <View style={styles.imageWrap}>
-            {activeImageUri ? (
-              <Image
-                source={{ uri: activeImageUri }}
-                style={styles.image}
-                contentFit="cover"
-              />
-            ) : (
-              <View style={styles.imagePlaceholder}>
-                <GalleryIcon size={32} color={theme.colors.textMuted} />
-                <ThemedText style={styles.imagePlaceholderText}>
-                  {DETAIL_TEXTS.noImageLabel}
-                </ThemedText>
-              </View>
-            )}
-          </View>
+        <AnalysisImageCard
+          originalUri={record.imageOriginalUri}
+          cropUri={record.imageCropUri}
+        />
 
-          <View style={styles.imageToolbar}>
-            <ThemedText style={styles.imageLabel}>
-              {DETAIL_TEXTS.imageViewLabel}
-            </ThemedText>
-            <View
-              accessibilityRole="tablist"
-              accessibilityLabel={DETAIL_TEXTS.imageViewLabel}
-              style={styles.toggleTrack}>
-              {IMAGE_VIEW_OPTIONS.map((option) => {
-                const active = option.value === view;
-                return (
-                  <Pressable
-                    key={option.value}
-                    accessibilityRole="tab"
-                    accessibilityLabel={option.label}
-                    accessibilityState={{ selected: active }}
-                    onPress={() => setView(option.value)}
-                    style={[
-                      styles.toggleOption,
-                      active && styles.toggleOptionActive,
-                    ]}>
-                    <ThemedText
-                      style={[
-                        styles.toggleLabel,
-                        active && styles.toggleLabelActive,
-                      ]}>
-                      {option.label}
-                    </ThemedText>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.resultCard}>
-          <View style={styles.resultRow}>
-            <View
-              style={[
-                styles.resultIconBox,
-                isVermifugar && styles.resultIconBoxVermifugar,
-              ]}>
-              {isVermifugar ? (
-                <CloseCircleIcon size={30} color={theme.colors.danger} />
-              ) : (
-                <CheckCircleIcon size={30} color={theme.colors.success} />
-              )}
-            </View>
-            <View style={styles.resultText}>
-              <ThemedText style={styles.resultLabel}>
-                {DETAIL_TEXTS.resultLabel}
-              </ThemedText>
-              <ThemedText
-                style={[
-                  styles.resultValue,
-                  isVermifugar && styles.resultValueVermifugar,
-                ]}>
-                {recommendationLabel(record.classification.recommendation)}
-              </ThemedText>
-            </View>
-          </View>
-
-          <View style={styles.confidenceRow}>
-            <View style={styles.confidenceLabelWrap}>
-              {isVermifugar ? (
-                <ShieldWarningIcon size={16} color={theme.colors.textSecondary} />
-              ) : (
-                <ShieldCheckIcon size={16} color={theme.colors.textSecondary} />
-              )}
-              <ThemedText style={styles.confidenceLabel}>
-                {DETAIL_TEXTS.confidenceLabel}
-              </ThemedText>
-            </View>
-            <ThemedText
-              style={[
-                styles.confidenceValue,
-                isVermifugar && styles.confidenceValueVermifugar,
-              ]}>
-              {formatConfidence(record.classification.confidence)}
-            </ThemedText>
-          </View>
-
-          <View style={styles.confidenceBar}>
-            <View
-              style={[
-                styles.confidenceFill,
-                isVermifugar && styles.confidenceFillVermifugar,
-                { width: `${confidencePct}%` },
-              ]}
-            />
-          </View>
-        </View>
+        <RecommendationCard classification={record.classification} />
 
         <View style={styles.metaCard}>
           <View style={styles.metaHeader}>
