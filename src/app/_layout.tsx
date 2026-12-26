@@ -50,6 +50,7 @@ function RootNavigator() {
             <Stack.Screen name="camera" />
             <Stack.Screen name="result" />
             <Stack.Screen name="result/[id]" />
+            <Stack.Screen name="vision-lab" />
           </Stack.Protected>
         </Stack>
       ) : null}

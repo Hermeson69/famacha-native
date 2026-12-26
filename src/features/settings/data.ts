@@ -49,4 +49,5 @@ export const PROFILE_TEXTS = {
   aboutTitle: 'Sobre o App',
   versionLabel: 'Versão',
   guideLabel: 'Ver guia rápido',
+  visionLabLabel: 'Teste da visão (dev)',
 } as const;

@@ -24,3 +24,15 @@ export const RESULT_TEXTS = {
   counter: (current: number, total: number) => `${current} de ${total}`,
   analysisPending: 'A análise ainda está sendo migrada do PWA.',
 } as const;
+
+/** PT-BR copy for the development-only vision test screen. */
+export const VISION_LAB_TEXTS = {
+  title: 'Teste da visão',
+  preparing: 'Preparando o motor e os modelos...',
+  ready: (ms: number) => `Pronto. Modelos abertos em ${ms} ms.`,
+  failed: (message: string) => `Falhou: ${message}`,
+  pick: 'Escolher foto e analisar',
+  detection: (confidence: string) => `Mucosa encontrada: ${confidence}`,
+  timings: (ms: { prepareMs: number; detectMs: number; cropMs: number; classifyMs: number }) =>
+    `Preparo ${ms.prepareMs} ms, detecção ${ms.detectMs} ms, recorte ${ms.cropMs} ms, classificação ${ms.classifyMs} ms`,
+} as const;

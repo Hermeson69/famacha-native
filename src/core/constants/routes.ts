@@ -13,6 +13,7 @@ export const routes = {
   login: '/login',
   camera: '/camera',
   result: '/result',
+  visionLab: '/vision-lab',
 } as const satisfies Record<string, Href>;
 
 /** Builds the typed route for a saved analysis detail page. */
