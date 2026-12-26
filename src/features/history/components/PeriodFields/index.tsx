@@ -40,14 +40,14 @@ export function PeriodFields({ dateStart, dateEnd, onChange }: PeriodFieldsProps
           value={dateStart ?? ''}
           max={dateEnd ?? undefined}
           onChange={(value) => onChange({ dateStart: value || null })}
-          wrapperStyle={styles.field}
+          containerStyle={styles.field}
         />
         <DatePicker
           label={HISTORY_TEXTS.filterSheet.toLabel}
           value={dateEnd ?? ''}
           min={dateStart ?? undefined}
           onChange={(value) => onChange({ dateEnd: value || null })}
-          wrapperStyle={styles.field}
+          containerStyle={styles.field}
         />
       </View>
     </ThemeModeContext.Provider>

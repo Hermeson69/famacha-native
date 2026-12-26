@@ -17,6 +17,12 @@ export function createStyles(theme: AppTheme) {
       justifyContent: 'center',
       paddingHorizontal: 24,
     },
+    stateWrap: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 24,
+    },
     scrollContent: {
       paddingHorizontal: 16,
       paddingTop: 12,

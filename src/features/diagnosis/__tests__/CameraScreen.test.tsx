@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
 import { ToastProvider } from 'tempest-react-native-sdk/ui';
 
@@ -19,7 +20,13 @@ type MockCameraProps = {
 };
 
 const mockTakePictureAsync = jest.fn<
-  (options?: { quality?: number }) => Promise<{ uri: string; width: number; height: number }>
+  (options?: {
+    quality?: number;
+    base64?: boolean;
+    exif?: boolean;
+    shutterSound?: boolean;
+    skipProcessing?: boolean;
+  }) => Promise<{ uri: string; width: number; height: number }>
 >();
 const mockGetCameraPermissionsAsync = jest.fn<
   () => Promise<{ status: string; granted: boolean; canAskAgain: boolean }>
@@ -30,6 +37,7 @@ const mockRequestCameraPermissionsAsync = jest.fn<
 
 let latestCameraProps: MockCameraProps | null = null;
 let cameraMountCount = 0;
+let mockCameraViewAvailable = true;
 
 jest.mock('expo-camera', () => {
   const ReactActual = jest.requireActual<typeof import('react')>('react');
@@ -48,16 +56,22 @@ jest.mock('expo-camera', () => {
         };
       }, []);
 
-      ReactActual.useImperativeHandle(ref, () => ({
-        takePictureAsync: mockTakePictureAsync,
-      }));
+      ReactActual.useImperativeHandle(
+        ref,
+        () => ({
+          takePictureAsync: mockTakePictureAsync,
+        }),
+        []
+      );
 
       return ReactActual.createElement(RNView, { testID: 'mock-camera-view' });
     }
   );
 
   return {
-    CameraView: MockCameraView,
+    get CameraView() {
+      return mockCameraViewAvailable ? MockCameraView : undefined;
+    },
     Camera: {
       getCameraPermissionsAsync: () => mockGetCameraPermissionsAsync(),
       requestCameraPermissionsAsync: () => mockRequestCameraPermissionsAsync(),
@@ -100,6 +114,7 @@ describe('CameraScreen', () => {
     clearPhotoHandoff();
     latestCameraProps = null;
     cameraMountCount = 0;
+    mockCameraViewAvailable = true;
     mockIsFocused = true;
     mockRouter.canGoBack.mockReturnValue(true);
     mockGetCameraPermissionsAsync.mockResolvedValue({
@@ -150,19 +165,19 @@ describe('CameraScreen', () => {
     expect(screen.getByLabelText('Fechar câmera')).toBeOnTheScreen();
   });
 
-  it('keeps Capturar foto disabled until onCameraReady fires', async () => {
+  it('warns when capturing before the camera is ready', async () => {
     await renderCameraScreen();
+    await screen.findByTestId('mock-camera-view');
 
-    const captureButton = await screen.findByLabelText('Capturar foto');
-    expect(captureButton).toBeDisabled();
+    const captureButton = screen.getByLabelText('Capturar foto');
+    expect(captureButton).toBeEnabled();
 
     await fireEvent.press(captureButton);
+
+    expect(
+      await screen.findByText('Aguarde a câmera abrir e tente novamente.')
+    ).toBeOnTheScreen();
     expect(mockTakePictureAsync).not.toHaveBeenCalled();
-
-    await act(async () => {
-      latestCameraProps?.onCameraReady?.();
-    });
-
     expect(screen.getByLabelText('Capturar foto')).toBeEnabled();
   });
 
@@ -187,7 +202,13 @@ describe('CameraScreen', () => {
     await fireEvent.press(captureButton);
 
     expect(mockTakePictureAsync).toHaveBeenCalledTimes(1);
-    expect(mockTakePictureAsync).toHaveBeenCalledWith({ quality: 0.92 });
+    expect(mockTakePictureAsync).toHaveBeenCalledWith({
+      quality: 0.92,
+      base64: false,
+      exif: false,
+      shutterSound: true,
+      skipProcessing: false,
+    });
 
     await act(async () => {
       resolveCapture({ uri: 'file:///captured.jpg', width: 1080, height: 1440 });
@@ -284,6 +305,8 @@ describe('CameraScreen', () => {
       latestCameraProps?.onMountError?.({ message: 'Camera unavailable' });
     });
 
+    await fireEvent.press(screen.getByLabelText('Capturar foto'));
+
     expect(await screen.findByText('Não foi possível abrir a câmera')).toBeOnTheScreen();
     expect(screen.getByLabelText('Fechar câmera')).toBeOnTheScreen();
 
@@ -293,6 +316,15 @@ describe('CameraScreen', () => {
       expect(cameraMountCount).toBe(2);
     });
     expect(screen.queryByText('Não foi possível abrir a câmera')).toBeNull();
+  });
+
+  it('shows mount error fallback when CameraView is unavailable', async () => {
+    mockCameraViewAvailable = false;
+
+    await renderCameraScreen();
+
+    expect(await screen.findByText('Não foi possível abrir a câmera')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Fechar câmera')).toBeOnTheScreen();
   });
 
   it('toggles torch and closes back or home', async () => {
@@ -322,5 +354,52 @@ describe('CameraScreen', () => {
       expect(cameraMountCount).toBe(0);
     });
     expect(screen.queryByTestId('mock-camera-view')).toBeNull();
+    expect(screen.queryByLabelText('Capturar foto')).toBeNull();
+  });
+
+  it('opens the camera when the app turns active while the preview mounts', async () => {
+    const originalState = AppState.currentState;
+    const handlers = new Set<(state: AppStateStatus) => void>();
+    const setAppState = (state: AppStateStatus) => {
+      AppState.currentState = state;
+      [...handlers].forEach((handler) => handler(state));
+    };
+    // The "active" event lands after the preview rendered and before it subscribed.
+    const listenSpy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_type, handler) => {
+        const listener = handler as (state: AppStateStatus) => void;
+        if (AppState.currentState === 'background') setAppState('active');
+        handlers.add(listener);
+        return { remove: () => handlers.delete(listener) } as unknown as ReturnType<
+          typeof AppState.addEventListener
+        >;
+      });
+    AppState.currentState = 'active';
+    mockGetCameraPermissionsAsync.mockResolvedValue({
+      status: 'undetermined',
+      granted: false,
+      canAskAgain: true,
+    });
+    mockRequestCameraPermissionsAsync.mockImplementation(async () => {
+      const granted = { status: 'granted', granted: true, canAskAgain: true };
+      mockGetCameraPermissionsAsync.mockResolvedValue(granted);
+      setAppState('background');
+      return granted;
+    });
+
+    try {
+      await renderCameraScreen();
+      await fireEvent.press(await screen.findByText('Permitir'));
+      await act(async () => {
+        if (AppState.currentState === 'background') setAppState('active');
+      });
+
+      expect(await screen.findByTestId('mock-camera-view')).toBeOnTheScreen();
+      expect(screen.queryByText('Câmera pausada')).toBeNull();
+    } finally {
+      listenSpy.mockRestore();
+      AppState.currentState = originalState;
+    }
   });
 });

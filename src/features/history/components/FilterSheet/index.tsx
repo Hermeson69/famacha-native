@@ -93,7 +93,7 @@ export function FilterSheet({ open, filters, onClose }: FilterSheetProps) {
 
   return (
     <BottomSheet
-      visible={open}
+      open={open}
       title={HISTORY_TEXTS.filterSheet.title}
       onClose={handleClose}
       scrollable
@@ -120,7 +120,7 @@ export function FilterSheet({ open, filters, onClose }: FilterSheetProps) {
           <Button
             label={HISTORY_TEXTS.filterSheet.applyLabel}
             variant="primary"
-            leftIcon={<FilterIcon size={16} color={theme.colors.accentText} />}
+            leftIcon={<FilterIcon size={16} color={theme.colors.primaryOnSolid} />}
             onPress={handleApply}
             style={styles.applyButton}
           />

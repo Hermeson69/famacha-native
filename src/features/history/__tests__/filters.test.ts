@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 
 import {
   countActiveAdvanced,
@@ -7,16 +7,22 @@ import {
   filterRecords,
   groupByDay,
 } from '../filters';
-import { getRecordById, getRecords } from '../records';
 import type { AnalysisRecord } from '../types';
 
 function makeRecord(overrides: Partial<AnalysisRecord> = {}): AnalysisRecord {
+  const createdAt = new Date(2026, 11, 22, 10, 30).getTime();
   return {
     id: 'rec-1',
-    createdAt: new Date(2026, 11, 22, 10, 30).getTime(),
+    createdAt,
+    updatedAt: createdAt,
     imageOriginalUri: null,
     imageCropUri: null,
-    classification: { recommendation: 'nao_vermifugar', confidence: 0.92 },
+    detection: null,
+    classification: {
+      recommendation: 'nao_vermifugar',
+      confidence: 0.92,
+      rawClass: 'not_deworm',
+    },
     animalId: 'OV-001',
     species: 'ovino',
     vetScore: null,
@@ -26,12 +32,6 @@ function makeRecord(overrides: Partial<AnalysisRecord> = {}): AnalysisRecord {
 }
 
 describe('history filters', () => {
-  const originalDev = (globalThis as { __DEV__?: boolean }).__DEV__;
-
-  afterEach(() => {
-    (globalThis as { __DEV__?: boolean }).__DEV__ = originalDev;
-  });
-
   it('offers the five FAMACHA levels as quick filters', () => {
     expect(FAMACHA_LEVELS).toEqual([1, 2, 3, 4, 5]);
   });
@@ -42,13 +42,17 @@ describe('history filters', () => {
         id: '1',
         animalId: 'BR-101',
         notes: 'Lote Norte',
-        classification: { recommendation: 'vermifugar', confidence: 0.91 },
+        classification: { recommendation: 'vermifugar', confidence: 0.91, rawClass: 'deworm' },
       }),
       makeRecord({
         id: '2',
         animalId: 'BR-202',
         notes: 'Pastagem Sul',
-        classification: { recommendation: 'nao_vermifugar', confidence: 0.95 },
+        classification: {
+          recommendation: 'nao_vermifugar',
+          confidence: 0.95,
+          rawClass: 'not_deworm',
+        },
         vetScore: 2,
       }),
       makeRecord({
@@ -56,7 +60,7 @@ describe('history filters', () => {
         animalId: 'Cap-303',
         notes: 'Rebanho Norte',
         species: 'caprino',
-        classification: { recommendation: 'vermifugar', confidence: 0.88 },
+        classification: { recommendation: 'vermifugar', confidence: 0.88, rawClass: 'deworm' },
       }),
     ];
 
@@ -74,22 +78,30 @@ describe('history filters', () => {
     const records = [
       makeRecord({
         id: 'v-val',
-        classification: { recommendation: 'vermifugar', confidence: 0.9 },
+        classification: { recommendation: 'vermifugar', confidence: 0.9, rawClass: 'deworm' },
         vetScore: 4,
       }),
       makeRecord({
         id: 'v-pen',
-        classification: { recommendation: 'vermifugar', confidence: 0.9 },
+        classification: { recommendation: 'vermifugar', confidence: 0.9, rawClass: 'deworm' },
         vetScore: null,
       }),
       makeRecord({
         id: 'n-val',
-        classification: { recommendation: 'nao_vermifugar', confidence: 0.9 },
+        classification: {
+          recommendation: 'nao_vermifugar',
+          confidence: 0.9,
+          rawClass: 'not_deworm',
+        },
         vetScore: 1,
       }),
       makeRecord({
         id: 'n-pen',
-        classification: { recommendation: 'nao_vermifugar', confidence: 0.9 },
+        classification: {
+          recommendation: 'nao_vermifugar',
+          confidence: 0.9,
+          rawClass: 'not_deworm',
+        },
         vetScore: null,
       }),
     ];
@@ -210,17 +222,5 @@ describe('history filters', () => {
     expect(groups[2][0]).toBe('Semana passada');
     expect(groups[2][1].map((r) => r.id)).toEqual(['c', 'd']);
     expect(groups[3][0]).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
-  });
-
-  it('returns 8 sample records only in __DEV__ and [] outside __DEV__', () => {
-    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
-    const devRecords = getRecords();
-    expect(devRecords).toHaveLength(8);
-    expect(getRecordById(devRecords[0].id)).toEqual(devRecords[0]);
-    expect(getRecordById('missing-id')).toBeNull();
-
-    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
-    expect(getRecords()).toEqual([]);
-    expect(getRecordById(devRecords[0].id)).toBeNull();
   });
 });

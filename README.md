@@ -9,6 +9,7 @@ Stack: Expo SDK 58, React Native 0.88, React 19, Expo Router, TypeScript estrito
 
 ```bash
 npm install
+cp .env.example .env.local # opcional: ajuste as variáveis EXPO_PUBLIC_* para o ambiente
 npx expo start
 ```
 
@@ -32,7 +33,7 @@ src/
 │   ├── _layout.tsx       providers + ErrorBoundary raiz + Stack com gate do onboarding
 │   ├── +not-found.tsx    tela 404 com NotFoundPage do SDK
 │   ├── onboarding.tsx
-│   ├── camera.tsx        câmera em tela cheia (expo-camera + PermissionPage)
+│   ├── camera.tsx        câmera em tela cheia (CameraPreview + PermissionPage)
 │   ├── result.tsx        prévia das fotos capturadas ou escolhidas
 │   ├── result/[id].tsx   detalhe de uma análise salva no histórico
 │   └── (tabs)/           Home, Histórico, Gestão, Perfil
@@ -41,6 +42,9 @@ src/
 │   └── providers/        AppProviders (SDK + tema da marca)
 ├── features/
 │   ├── diagnosis/        CameraScreen, ResultScreen, photoHandoff em memória
+│   ├── history/          Histórico e detalhe persistentes
+│   │   ├── storage/      database.ts (expo-sqlite), photos.ts (expo-file-system), historyRepo(.web).ts
+│   │   └── historyStore.ts store do SDK ligado ao repositório
 │   └── <feature>/
 │       ├── screens/<Screen>/ index.tsx + styles.module.ts
 │       ├── components/
@@ -62,9 +66,10 @@ src/
 - **Onboarding:** substitui a página `/info` do PWA. Usa os slides do SDK, com
   indicador de passos animado pelo scroll (Reanimated).
 - **Diagnóstico (`diagnosis`):** a `CameraScreen` gerencia permissão via
-  `PermissionPage`, captura fotos com `expo-camera` e entrega em memória via
-  `photoHandoff` para a `ResultScreen` (prévia). A galeria usa `useGalleryPicker`
-  e também envia para `/result`.
+  `PermissionPage`, captura fotos com o `CameraPreview` do SDK e entrega em
+  memória via `photoHandoff` para a `ResultScreen` (prévia). A galeria usa
+  `useGalleryPicker` — que segue no `expo-image-picker` por causa da seleção
+  múltipla — e também envia para `/result`.
 - **Erros e 404:** cada tela exporta `RouteErrorBoundary` como `ErrorBoundary`
   (mantendo a barra de abas nas abas), o `_layout.tsx` raiz envolve o
   `RootNavigator` com o `ErrorBoundary` do SDK dentro de `AppProviders`, e
@@ -79,6 +84,6 @@ src/
 | `/camera` | Câmera ✅ (permissão, flash e captura) |
 | `/result` | Prévia ✅ (somente prévia; análise por IA pendente) |
 | `/profile` | Perfil (tema + guia) — parcial |
-| `/history`, `/result/:id` | Histórico ✅ (com dados de exemplo em desenvolvimento) |
+| `/history`, `/result/:id` | Histórico ✅ (com dados de exemplo em desenvolvimento, gravados no aparelho; criação pela análise pendente) |
 | `/management` | placeholder |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |

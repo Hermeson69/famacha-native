@@ -10,13 +10,15 @@ import { SystemBarsSync } from './SystemBarsSync';
  * client, persisted preferences, toasts, navigation theme and status bar) with
  * the FAMACHApp brand theme. The theme preference (light / dark / system) and
  * the onboarding flag are persisted by the SDK in AsyncStorage.
+ * Toasts are plain cards, without the SDK's colored left bar.
  * `SystemBarsSync` extends the theme to the root view and the Android
  * navigation bar, which the SDK leaves on the system scheme.
  */
 export function AppProviders({ children }: PropsWithChildren) {
   return (
     <TempestAppProviders
-      theme={{ defaultTheme: 'system', themeOverrides: BRAND_THEME_OVERRIDES }}>
+      theme={{ defaultTheme: 'system', themeOverrides: BRAND_THEME_OVERRIDES }}
+      toast={{ showAccentBorder: false }}>
       <SystemBarsSync />
       {children}
     </TempestAppProviders>

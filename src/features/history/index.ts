@@ -17,12 +17,16 @@ export {
   recommendationLabel,
   speciesLabel,
 } from './format';
-export { getRecordById, getRecords } from './records';
+export { type HistoryState, type HistoryStatus, useHistoryStore } from './historyStore';
 export { AnalysisDetailScreen } from './screens/AnalysisDetailScreen';
 export { HistoryScreen } from './screens/HistoryScreen';
 export type {
+  AnalysisPatch,
   AnalysisRecord,
+  BoundingBox,
+  Detection,
   FamachaRecommendation,
+  NewAnalysisRecord,
   Species,
   VetScore,
 } from './types';

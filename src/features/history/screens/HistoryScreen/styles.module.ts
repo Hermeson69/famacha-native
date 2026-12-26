@@ -20,6 +20,13 @@ export function createStyles(theme: AppTheme) {
       fontWeight: '700',
       color: theme.colors.text,
     },
+    stateWrap: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 24,
+      paddingBottom: BOTTOM_TAB_INSET,
+    },
     listContent: {
       flexGrow: 1,
       paddingBottom: BOTTOM_TAB_INSET,

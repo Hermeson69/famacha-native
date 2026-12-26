@@ -1,10 +1,16 @@
 import { InboxIcon } from '@solar-icons/react-native/linear/inbox';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { SectionList, View } from 'react-native';
 import { useStyles, useTheme } from 'tempest-react-native-sdk';
 import { useDraftFilters } from 'tempest-react-native-sdk/hooks';
-import { AppBar, EmptyState, ThemedText } from 'tempest-react-native-sdk/ui';
+import {
+  AppBar,
+  EmptyState,
+  ErrorState,
+  Spinner,
+  ThemedText,
+} from 'tempest-react-native-sdk/ui';
 
 import { resultDetail } from '@/core/constants';
 
@@ -21,7 +27,7 @@ import {
   type FilterValue,
   groupByDay,
 } from '../../filters';
-import { getRecords } from '../../records';
+import { useHistoryStore } from '../../historyStore';
 import type { AnalysisRecord } from '../../types';
 import { createStyles } from './styles.module';
 
@@ -38,11 +44,18 @@ export function HistoryScreen() {
   const theme = useTheme();
   const styles = useStyles(createStyles);
 
-  const records = useMemo(() => getRecords(), []);
+  const records = useHistoryStore((state) => state.records);
+  const status = useHistoryStore((state) => state.status);
+  const load = useHistoryStore((state) => state.load);
+
   const [filter, setFilter] = useState<FilterValue>(null);
   const [query, setQuery] = useState('');
   const advanced = useDraftFilters<AdvancedFilter>(emptyAdvancedFilter());
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const advancedActiveCount = countActiveAdvanced(advanced.applied);
   const filtered = useMemo(
@@ -66,17 +79,47 @@ export function HistoryScreen() {
     </View>
   );
 
+  const appBar = (
+    <AppBar
+      bordered={false}
+      style={styles.appBar}
+      title={
+        <ThemedText accessibilityRole="header" style={styles.headerTitle}>
+          {HISTORY_TEXTS.appBarTitle}
+        </ThemedText>
+      }
+    />
+  );
+
+  if (status === 'idle' || status === 'loading') {
+    return (
+      <View style={styles.page}>
+        {appBar}
+        <View style={styles.stateWrap}>
+          <Spinner size="lg" />
+        </View>
+      </View>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <View style={styles.page}>
+        {appBar}
+        <View style={styles.stateWrap}>
+          <ErrorState
+            title={HISTORY_TEXTS.errorTitle}
+            retryLabel={HISTORY_TEXTS.errorRetryLabel}
+            onRetry={() => void load()}
+          />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.page}>
-      <AppBar
-        bordered={false}
-        style={styles.appBar}
-        title={
-          <ThemedText accessibilityRole="header" style={styles.headerTitle}>
-            {HISTORY_TEXTS.appBarTitle}
-          </ThemedText>
-        }
-      />
+      {appBar}
 
       <SectionList
         sections={sections}

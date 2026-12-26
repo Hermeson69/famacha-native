@@ -6,25 +6,37 @@ import { Home2Icon } from '@solar-icons/react-native/linear/home-2';
 import { InboxIcon } from '@solar-icons/react-native/linear/inbox';
 import { ShieldCheckIcon } from '@solar-icons/react-native/linear/shield-check';
 import { ShieldWarningIcon } from '@solar-icons/react-native/linear/shield-warning';
+import { TrashBinTrashIcon } from '@solar-icons/react-native/linear/trash-bin-trash';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStyles, useTheme } from 'tempest-react-native-sdk';
-import { AppBar, Button, EmptyState, ThemedText } from 'tempest-react-native-sdk/ui';
+import { KeyboardAwareScreen } from 'tempest-react-native-sdk/layouts';
+import {
+  AppBar,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Spinner,
+  ThemedText,
+  useToast,
+} from 'tempest-react-native-sdk/ui';
 
 import { routes } from '@/core/constants';
 
 import { FamachaScale } from '../../components/FamachaScale';
-import { SpeciesCards } from '../../components/SpeciesCards';
-import { DETAIL_TEXTS } from '../../data';
+import { MetadataForm } from '../../components/MetadataForm';
+import { DETAIL_TEXTS, HISTORY_TEXTS } from '../../data';
 import {
   formatConfidence,
   formatDateTime,
   recommendationLabel,
 } from '../../format';
-import { getRecordById } from '../../records';
+import { useHistoryStore } from '../../historyStore';
+import type { AnalysisPatch } from '../../types';
 import { createStyles } from './styles.module';
 
 type ImageView = 'original' | 'crop';
@@ -37,21 +49,35 @@ const IMAGE_VIEW_OPTIONS: readonly { value: ImageView; label: string }[] = [
 ];
 
 /**
- * Read-only analysis detail screen reached from history records (`/result/:id`).
+ * Editable analysis detail screen reached from history records (`/result/:id`).
  */
 export function AnalysisDetailScreen() {
   const theme = useTheme();
   const styles = useStyles(createStyles);
+  const toast = useToast();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const recordId = Array.isArray(params.id) ? params.id[0] : params.id;
-  const record = recordId ? getRecordById(recordId) : null;
+
+  const records = useHistoryStore((state) => state.records);
+  const status = useHistoryStore((state) => state.status);
+  const load = useHistoryStore((state) => state.load);
+  const update = useHistoryStore((state) => state.update);
+  const remove = useHistoryStore((state) => state.remove);
 
   const [view, setView] = useState<ImageView>('original');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  const deletingRef = useRef(false);
 
-  const selectedSpecies = useMemo(
-    () => (record ? new Set([record.species]) : new Set<never>()),
-    [record]
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const record = useMemo(
+    () => (recordId ? records.find((item) => item.id === recordId) ?? null : null),
+    [recordId, records]
   );
 
   const handleBack = useCallback(() => {
@@ -62,7 +88,77 @@ export function AnalysisDetailScreen() {
     router.replace(routes.history);
   }, []);
 
+  const handleSave = useCallback(
+    async (patch: AnalysisPatch) => {
+      if (!record) return;
+      try {
+        const updated = await update(record.id, patch);
+        if (!updated) {
+          throw new Error('Record not found');
+        }
+        toast.success(DETAIL_TEXTS.saveSuccessToast);
+      } catch (error) {
+        toast.error(DETAIL_TEXTS.saveErrorToast);
+        throw error;
+      }
+    },
+    [record, toast, update]
+  );
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (!record || deletingRef.current) return;
+    deletingRef.current = true;
+    setDeleting(true);
+    try {
+      await remove(record.id);
+      setDeleted(true);
+      setDeleteOpen(false);
+      toast.success(DETAIL_TEXTS.deleteSuccessToast);
+      router.dismissTo(routes.history);
+    } catch {
+      setDeleteOpen(false);
+      toast.error(DETAIL_TEXTS.deleteErrorToast);
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
+    }
+  }, [record, remove, toast]);
+
+  if (deleted) {
+    return (
+      <View style={styles.page}>
+        <AppBar title={DETAIL_TEXTS.appBarTitle} showBack onBack={handleBack} />
+      </View>
+    );
+  }
+
   if (!record) {
+    if (status === 'idle' || status === 'loading') {
+      return (
+        <View style={styles.page}>
+          <AppBar title={DETAIL_TEXTS.appBarTitle} showBack onBack={handleBack} />
+          <View style={styles.stateWrap}>
+            <Spinner size="lg" />
+          </View>
+        </View>
+      );
+    }
+
+    if (status === 'error') {
+      return (
+        <View style={styles.page}>
+          <AppBar title={DETAIL_TEXTS.appBarTitle} showBack onBack={handleBack} />
+          <View style={styles.stateWrap}>
+            <ErrorState
+              title={HISTORY_TEXTS.errorTitle}
+              retryLabel={HISTORY_TEXTS.errorRetryLabel}
+              onRetry={() => void load()}
+            />
+          </View>
+        </View>
+      );
+    }
+
     return (
       <View style={styles.page}>
         <AppBar title={DETAIL_TEXTS.appBarTitle} showBack onBack={handleBack} />
@@ -89,14 +185,31 @@ export function AnalysisDetailScreen() {
   const notes = record.notes.trim();
 
   return (
-    <View style={styles.page}>
-      <AppBar title={DETAIL_TEXTS.appBarTitle} showBack onBack={handleBack} />
+    <KeyboardAwareScreen style={styles.page}>
+      <AppBar
+        title={DETAIL_TEXTS.appBarTitle}
+        showBack
+        onBack={handleBack}
+        actions={
+          <Button
+            label={DETAIL_TEXTS.deleteActionLabel}
+            accessibilityLabel={DETAIL_TEXTS.deleteActionLabel}
+            variant="ghost"
+            size="sm"
+            iconOnly
+            disabled={deleting}
+            leftIcon={<TrashBinTrashIcon size={20} color={theme.colors.danger} />}
+            onPress={() => setDeleteOpen(true)}
+          />
+        }
+      />
 
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: Math.max(insets.bottom, SCROLL_BOTTOM_MIN_PADDING) },
         ]}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
           <View style={styles.imageWrap}>
@@ -217,21 +330,7 @@ export function AnalysisDetailScreen() {
             </ThemedText>
           </View>
 
-          <View style={styles.infoRow}>
-            <ThemedText style={styles.infoLabel}>
-              {DETAIL_TEXTS.animalIdLabel}
-            </ThemedText>
-            <ThemedText style={styles.infoValue}>
-              {record.animalId || '—'}
-            </ThemedText>
-          </View>
-
-          <View style={styles.speciesBlock}>
-            <ThemedText style={styles.speciesSectionLabel}>
-              {DETAIL_TEXTS.speciesLabel}
-            </ThemedText>
-            <SpeciesCards selected={selectedSpecies} />
-          </View>
+          <MetadataForm key={record.id} record={record} onSave={handleSave} />
 
           <View style={styles.infoRow}>
             <ThemedText style={styles.infoLabel}>
@@ -258,10 +357,24 @@ export function AnalysisDetailScreen() {
           label={DETAIL_TEXTS.backToHomeLabel}
           variant="primary"
           size="lg"
-          leftIcon={<Home2Icon size={18} color={theme.colors.accentText} />}
+          leftIcon={<Home2Icon size={18} color={theme.colors.primaryOnSolid} />}
           onPress={() => router.dismissTo(routes.home)}
         />
       </ScrollView>
-    </View>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title={DETAIL_TEXTS.deleteDialogTitle}
+        description={DETAIL_TEXTS.deleteDialogDescription}
+        confirmLabel={DETAIL_TEXTS.deleteConfirmLabel}
+        cancelLabel={DETAIL_TEXTS.deleteCancelLabel}
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (!deleting) setDeleteOpen(false);
+        }}
+      />
+    </KeyboardAwareScreen>
   );
 }
