@@ -6,6 +6,7 @@ import { ErrorBoundary, type ErrorBoundaryRenderProps } from 'tempest-react-nati
 import { BootScreen } from 'tempest-react-native-sdk/layouts';
 import { ErrorPage } from 'tempest-react-native-sdk/screens';
 
+import { restoreSession } from '@/core/auth';
 import { AppProviders } from '@/core/providers/AppProviders';
 
 void SplashScreen.preventAutoHideAsync();
@@ -35,6 +36,10 @@ function RootNavigator() {
     if (isHydrated) SplashScreen.hide();
   }, [isHydrated]);
 
+  useEffect(() => {
+    void restoreSession();
+  }, []);
+
   if (!isHydrated) return <BootScreen />;
 
   return (
@@ -44,6 +49,7 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={hasCompletedOnboarding}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="login" />
         <Stack.Screen name="camera" />
         <Stack.Screen name="result" />
         <Stack.Screen name="result/[id]" />
