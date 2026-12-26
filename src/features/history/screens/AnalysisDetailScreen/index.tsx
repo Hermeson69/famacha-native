@@ -258,7 +258,7 @@ export function AnalysisDetailScreen() {
           label={DETAIL_TEXTS.backToHomeLabel}
           variant="primary"
           size="lg"
-          leftIcon={<Home2Icon size={18} color={theme.colors.accentText} />}
+          leftIcon={<Home2Icon size={18} color={theme.colors.primaryOnSolid} />}
           onPress={() => router.dismissTo(routes.home)}
         />
       </ScrollView>
