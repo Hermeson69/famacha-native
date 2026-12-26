@@ -35,6 +35,8 @@ export const SURFACE_COLORS = {
     textMuted: '#6B7572',
     accent: '#1B6E48',
     accentTint: '#DDF0E6',
+    primarySolid: '#1B6E48',
+    primaryOnSolid: '#FFFFFF',
   },
   dark: {
     background: '#000000',
@@ -46,6 +48,8 @@ export const SURFACE_COLORS = {
     textMuted: '#9A9A9A',
     accent: '#48BC74',
     accentTint: '#1F4030',
+    primarySolid: '#48BC74',
+    primaryOnSolid: '#101828',
   },
 } as const;
 
