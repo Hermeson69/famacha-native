@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useStyles } from 'tempest-react-native-sdk';
 import { AppBar, Button, ThemedText } from 'tempest-react-native-sdk/ui';
@@ -9,11 +9,16 @@ import { AppBar, Button, ThemedText } from 'tempest-react-native-sdk/ui';
 import { formatConfidence, recommendationLabel } from '@/features/history';
 import { useGalleryPicker } from '@/shared/hooks/useGalleryPicker';
 
-import { VISION_LAB_TEXTS } from '../../data';
+import { engineFailure, logAnalysisError, toAnalysisFailure } from '../../analysisFailure';
+import {
+  ANALYSIS_ERRORS,
+  ANALYSIS_TEXTS,
+  type AnalysisFailure,
+  VISION_LAB_TEXTS,
+} from '../../data';
 import {
   AnalysisError,
   analyzePhoto,
-  type EngineStatus,
   type PhotoAnalysis,
   useVisionEngine,
 } from '../../vision';
@@ -23,19 +28,22 @@ type Outcome =
   | { state: 'idle' }
   | { state: 'running' }
   | { state: 'done'; analysis: PhotoAnalysis }
-  | { state: 'failed'; message: string };
-
-function describeStatus(status: EngineStatus): string {
-  if (status.state === 'preparing') return VISION_LAB_TEXTS.preparing;
-  if (status.state === 'ready') return VISION_LAB_TEXTS.ready(status.loadMs);
-  return VISION_LAB_TEXTS.failed(status.error.message);
-}
+  | {
+      state: 'failed';
+      failure: AnalysisFailure;
+      sourceSize?: { width: number; height: number };
+    };
 
 /** Development-only screen that proves the on-device analysis and shows its timings. */
 export function VisionLabScreen() {
   const styles = useStyles(createStyles);
   const { status, run, page } = useVisionEngine();
   const [outcome, setOutcome] = useState<Outcome>({ state: 'idle' });
+  const engineError = status.state === 'failed' ? status.error : null;
+
+  useEffect(() => {
+    if (engineError) logAnalysisError(engineError);
+  }, [engineError]);
 
   const analyze = useCallback(
     async ([photo]: ImagePickerAsset[]) => {
@@ -44,9 +52,12 @@ export function VisionLabScreen() {
       try {
         setOutcome({ state: 'done', analysis: await analyzePhoto(photo.uri, run) });
       } catch (error) {
-        const code = error instanceof AnalysisError ? `${error.code}: ` : '';
-        const detail = error instanceof Error ? error.message : String(error);
-        setOutcome({ state: 'failed', message: `${code}${detail}` });
+        logAnalysisError(error);
+        setOutcome({
+          state: 'failed',
+          failure: toAnalysisFailure(error),
+          sourceSize: error instanceof AnalysisError ? error.sourceSize : undefined,
+        });
       }
     },
     [run]
@@ -57,7 +68,15 @@ export function VisionLabScreen() {
     <View style={styles.page}>
       <AppBar title={VISION_LAB_TEXTS.title} showBack onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content}>
-        <ThemedText selectable>{describeStatus(status)}</ThemedText>
+        {status.state === 'preparing' ? (
+          <ThemedText>{VISION_LAB_TEXTS.preparing}</ThemedText>
+        ) : null}
+        {status.state === 'ready' ? (
+          <ThemedText>{VISION_LAB_TEXTS.ready(status.loadMs)}</ThemedText>
+        ) : null}
+        {status.state === 'failed' ? (
+          <FailureSummary failure={engineFailure(status.error)} />
+        ) : null}
         <Button
           label={VISION_LAB_TEXTS.pick}
           fullWidth
@@ -66,11 +85,30 @@ export function VisionLabScreen() {
           onPress={() => void pick()}
         />
         {outcome.state === 'failed' ? (
-          <ThemedText selectable>{VISION_LAB_TEXTS.failed(outcome.message)}</ThemedText>
+          <FailureSummary failure={outcome.failure} sourceSize={outcome.sourceSize} />
         ) : null}
         {outcome.state === 'done' ? <Report analysis={outcome.analysis} /> : null}
       </ScrollView>
       {page}
+    </View>
+  );
+}
+
+function FailureSummary({
+  failure,
+  sourceSize,
+}: {
+  failure: AnalysisFailure;
+  sourceSize?: { width: number; height: number };
+}) {
+  const { title, description } = ANALYSIS_ERRORS[failure];
+  return (
+    <View>
+      <ThemedText>{title}</ThemedText>
+      <ThemedText>{description}</ThemedText>
+      {failure === 'too-small' && sourceSize ? (
+        <ThemedText>{ANALYSIS_TEXTS.measuredSize(sourceSize.width, sourceSize.height)}</ThemedText>
+      ) : null}
     </View>
   );
 }
@@ -82,7 +120,7 @@ function Report({ analysis }: { analysis: PhotoAnalysis }) {
     <>
       <ThemedText>
         {recommendationLabel(classification.recommendation)} (
-        {formatConfidence(classification.confidence)}, {classification.rawClass})
+        {formatConfidence(classification.confidence)})
       </ThemedText>
       <ThemedText>{VISION_LAB_TEXTS.detection(formatConfidence(detection.confidence))}</ThemedText>
       <ThemedText>{VISION_LAB_TEXTS.timings(timings)}</ThemedText>

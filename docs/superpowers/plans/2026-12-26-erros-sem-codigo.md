@@ -17,9 +17,9 @@
 
 - `toAnalysisFailure(error: unknown): AnalysisFailure`: `AnalysisError` devolve o `code`; `ModelsUnavailableError` devolve `'models'`; qualquer outro devolve `'unreadable'`.
 - `engineFailure(error: Error): AnalysisFailure`: `ModelsUnavailableError` devolve `'models'`; qualquer outro devolve `'engine'`.
-- `logAnalysisError(error: unknown): void`: só em `__DEV__`, `console.warn('[vision]', error)`, para o detalhe continuar no terminal.
+- `logAnalysisError(error: unknown): void`: só em `__DEV__`, `console.log('[vision]', error)`, para o detalhe continuar no terminal sem abrir o LogBox na tela.
 
-- [ ] Testes que falham, um por regra; implementar; os testes passam.
+- [x] Testes que falham, um por regra; implementar; os testes passam.
 
 ## Tarefa 2: telas
 
@@ -29,10 +29,10 @@
 - `VisionLabScreen`: falhas do motor e da análise mostram `ANALYSIS_ERRORS[...].title` e `.description`; o detalhe vai para `logAnalysisError`. Remover `VISION_LAB_TEXTS.failed` se ficar sem uso. Na linha do resultado, tirar o `rawClass`.
 - `Tamanho da foto: 300 × 200 px` continua no erro de foto pequena.
 
-- [ ] Teste que falha: com `AnalysisError('too-small', 'Photo too small: 300x200', ...)`, a tela mostra `Foto muito pequena` e não mostra `too-small` nem `Photo too small`. O mesmo para um erro `'engine'` com a mensagem `out of memory`.
-- [ ] Implementar; os testes passam.
+- [x] Teste que falha: com `AnalysisError('too-small', 'Photo too small: 300x200', ...)`, a tela mostra `Foto muito pequena` e não mostra `too-small` nem `Photo too small`. O mesmo para um erro `'engine'` com a mensagem `out of memory`.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 3: conferência
 
-- [ ] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos; `npx jest src/features/diagnosis --maxWorkers=2` passa.
-- [ ] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.
+- [x] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos; `npx jest src/features/diagnosis --maxWorkers=2` passa.
+- [x] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.

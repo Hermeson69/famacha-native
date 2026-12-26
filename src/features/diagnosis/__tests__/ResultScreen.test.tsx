@@ -296,6 +296,25 @@ describe('ResultScreen', () => {
       )
     ).toBeOnTheScreen();
     expect(screen.getByText('Tamanho da foto: 300 × 200 px')).toBeOnTheScreen();
+    expect(screen.queryByText(/too-small|Photo too small/)).toBeNull();
+  });
+
+  it('hides technical details for engine failures and logs once', async () => {
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const engineError = new Error('out of memory');
+    mockEngine.status = { state: 'failed', error: engineError };
+    putPhotoHandoff({ source: 'camera', photos: [photo('one')] });
+    const { rerender } = await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+
+    expect(await screen.findByText('Não foi possível analisar')).toBeOnTheScreen();
+    expect(screen.getByText('Tente novamente em instantes.')).toBeOnTheScreen();
+    expect(screen.queryByText(/out of memory|\bengine\b/)).toBeNull();
+
+    await rerender(<ResultScreen />);
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    expect(logSpy).toHaveBeenCalledWith('[vision]', engineError);
+    logSpy.mockRestore();
   });
 
   it('explains a photo without mucosa and lets the user retake it', async () => {

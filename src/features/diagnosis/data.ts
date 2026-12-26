@@ -31,7 +31,6 @@ export const VISION_LAB_TEXTS = {
   title: 'Teste da visão',
   preparing: 'Preparando o motor e os modelos...',
   ready: (ms: number) => `Pronto. Modelos abertos em ${ms} ms.`,
-  failed: (message: string) => `Falhou: ${message}`,
   pick: 'Escolher foto e analisar',
   detection: (confidence: string) => `Mucosa encontrada: ${confidence}`,
   timings: (ms: { prepareMs: number; detectMs: number; cropMs: number; classifyMs: number }) =>

@@ -25,12 +25,12 @@ import {
   useHistoryStore,
 } from '@/features/history';
 
+import { engineFailure, logAnalysisError, toAnalysisFailure } from '../../analysisFailure';
 import { ANALYSIS_ERRORS, ANALYSIS_TEXTS, type AnalysisFailure } from '../../data';
 import type { Photo } from '../../photoHandoff';
 import {
   AnalysisError,
   analyzePhoto,
-  ModelsUnavailableError,
   type PhotoAnalysis,
   type VisionEngine,
 } from '../../vision';
@@ -44,7 +44,6 @@ type Outcome =
   | {
       state: 'failed';
       failure: AnalysisFailure;
-      detail: string;
       sourceSize?: { width: number; height: number };
     };
 
@@ -59,14 +58,6 @@ type PhotoStepProps = {
   onRetake: () => void;
   onExit: () => void;
 };
-
-function toFailure(error: unknown): Extract<Outcome, { state: 'failed' }> {
-  const detail = error instanceof Error ? error.message : String(error);
-  if (error instanceof AnalysisError) {
-    return { state: 'failed', failure: error.code, detail, sourceSize: error.sourceSize };
-  }
-  return { state: 'failed', failure: 'unreadable', detail };
-}
 
 /** Analyses one photo, shows the result and saves it to the history. */
 export function PhotoStep({
@@ -95,6 +86,11 @@ export function PhotoStep({
   const savingRef = useRef(false);
 
   const isReady = status.state === 'ready';
+  const engineError = status.state === 'failed' ? status.error : null;
+
+  useEffect(() => {
+    if (engineError) logAnalysisError(engineError);
+  }, [engineError]);
 
   useEffect(() => {
     if (!isReady) return;
@@ -104,7 +100,13 @@ export function PhotoStep({
         if (active) setResult({ state: 'done', analysis, createdAt: Date.now() });
       },
       (error: unknown) => {
-        if (active) setResult(toFailure(error));
+        if (!active) return;
+        logAnalysisError(error);
+        setResult({
+          state: 'failed',
+          failure: toAnalysisFailure(error),
+          sourceSize: error instanceof AnalysisError ? error.sourceSize : undefined,
+        });
       }
     );
     return () => {
@@ -114,11 +116,7 @@ export function PhotoStep({
 
   const outcome: Outcome =
     result.state === 'running' && status.state === 'failed'
-      ? {
-          state: 'failed',
-          failure: status.error instanceof ModelsUnavailableError ? 'models' : 'engine',
-          detail: status.error.message,
-        }
+      ? { state: 'failed', failure: engineFailure(status.error) }
       : result;
 
   const handleRetry = useCallback(() => {
@@ -243,11 +241,6 @@ export function PhotoStep({
               {outcome.failure === 'too-small' && outcome.sourceSize ? (
                 <ThemedText style={styles.description}>
                   {ANALYSIS_TEXTS.measuredSize(outcome.sourceSize.width, outcome.sourceSize.height)}
-                </ThemedText>
-              ) : null}
-              {__DEV__ ? (
-                <ThemedText selectable style={styles.description}>
-                  {outcome.detail}
                 </ThemedText>
               ) : null}
             </View>
