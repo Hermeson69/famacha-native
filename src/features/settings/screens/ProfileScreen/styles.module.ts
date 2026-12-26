@@ -45,6 +45,13 @@ export function createStyles(theme: AppTheme) {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    accountName: {
+      fontSize: FONT_SIZES.headingSm,
+      lineHeight: 24,
+      fontWeight: '700',
+      color: theme.colors.text,
+      textAlign: 'center',
+    },
     role: {
       fontSize: FONT_SIZES.textMedium,
       lineHeight: 20,

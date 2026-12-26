@@ -10,6 +10,7 @@ export const routes = {
   management: '/management',
   profile: '/profile',
   onboarding: '/onboarding',
+  login: '/login',
   camera: '/camera',
   result: '/result',
 } as const satisfies Record<string, Href>;

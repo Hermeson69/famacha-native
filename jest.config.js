@@ -9,8 +9,8 @@ module.exports = {
     '<rootDir>/jest.setup.js',
   ],
   moduleNameMapper: {
-    ...preset.moduleNameMapper,
     '^@/assets/(.*)$': '<rootDir>/assets/$1',
+    ...preset.moduleNameMapper,
     '^@/(.*)$': '<rootDir>/src/$1',
   },
 };
