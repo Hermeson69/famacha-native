@@ -25,8 +25,8 @@
 - O `ref` expõe `scrollTo`, `injectJavaScript` e `reload`, encaminhados à view interna. Só a promessa de `injectJavaScript` tem a rejeição tratada; os tipos dizem `void`, mas em tempo de execução vem uma promessa: usar `Promise.resolve(...)`. Sem view interna, não faz nada.
 - Comentário curto com o porquê (props enviadas antes de a view existir; reenviadas em `$$dom_ready`).
 
-- [ ] Testes que falham, com `@expo/dom-webview` simulada: `injectJavaScript` rejeitado não gera rejeição não tratada; o script chega à view interna; `reload` e `scrollTo` são encaminhados; as props são repassadas.
-- [ ] Implementar; os testes passam.
+- [x] Testes que falham, com `@expo/dom-webview` simulada: `injectJavaScript` rejeitado não gera rejeição não tratada; o script chega à view interna; `reload` e `scrollTo` são encaminhados; as props são repassadas.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 2: ligar no Metro e voltar à WebView padrão
 
@@ -35,9 +35,9 @@
 - `metro.config.js`: `config.resolver.resolveRequest` que, só quando `moduleName === '@expo/dom-webview'` e `context.originModulePath` termina em `expo/(build|src)/dom/webview/ExpoDOMWebView.(js|ts|tsx)` (aceitar `/` e `\`), resolve para o caminho absoluto de `SafeDomWebView.tsx` com `{ type: 'sourceFile', filePath }`. Todo o resto: o `resolveRequest` que já existia na configuração, se houver, senão `context.resolveRequest`. Manter o que o arquivo já faz com `wasm`.
 - `useVisionEngine.tsx`: tirar `useExpoDOMWebView: false` e o comentário sobre `react-native-webview`; manter `style` e `scrollEnabled: false`.
 
-- [ ] Implementar. Nenhuma referência a `react-native-webview` ou `useExpoDOMWebView` em `src/` nem em `metro.config.js`.
+- [x] Implementar. Nenhuma referência a `react-native-webview` ou `useExpoDOMWebView` em `src/` nem em `metro.config.js`.
 
 ## Tarefa 3: conferência
 
-- [ ] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos; `npx jest src/features/diagnosis --maxWorkers=2` passa.
-- [ ] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.
+- [x] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos; `npx jest src/features/diagnosis --maxWorkers=2` passa.
+- [x] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.

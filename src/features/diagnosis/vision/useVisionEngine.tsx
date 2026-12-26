@@ -135,7 +135,4 @@ const styles = StyleSheet.create({
   page: { width: 1, height: 1 },
 });
 
-// Expo sends the first props before the native view exists. Its default web view
-// rejects that call with an uncaught error; `react-native-webview` does not, and
-// the props are sent again when the page is ready.
-const PAGE_OPTIONS = { style: styles.page, scrollEnabled: false, useExpoDOMWebView: false };
+const PAGE_OPTIONS = { style: styles.page, scrollEnabled: false };
