@@ -35,7 +35,7 @@ src/
 │   ├── onboarding.tsx
 │   ├── login.tsx         tela de login com e-mail e senha (`LoginScreen`)
 │   ├── camera.tsx        câmera em tela cheia (CameraPreview + PermissionPage)
-│   ├── result.tsx        prévia das fotos capturadas ou escolhidas
+│   ├── result.tsx        prévia, análise e gravação das fotos
 │   ├── result/[id].tsx   detalhe de uma análise salva no histórico
 │   └── (tabs)/           Home, Histórico, Gestão, Perfil
 ├── core/
@@ -89,8 +89,8 @@ src/
 | `/login` | Login ✅ (e-mail e senha com a `famacha-api`; "Entrar com IAGRO" pendente) |
 | `/` | Home ✅ (câmera e galeria) |
 | `/camera` | Câmera ✅ (permissão, flash e captura) |
-| `/result` | Prévia ✅ (somente prévia; análise por IA pendente) |
+| `/result` | Prévia e análise ✅ (modelos ONNX no aparelho, numa página web oculta; internet só para baixar os modelos na primeira vez) |
 | `/profile` | Perfil ✅ (conta, tema, tipo de usuário e sobre; sincronização e notificações pendentes) |
-| `/history`, `/result/:id` | Histórico ✅ (com dados de exemplo em desenvolvimento, gravados no aparelho; criação pela análise pendente) |
+| `/history`, `/result/:id` | Histórico ✅ (com dados de exemplo em desenvolvimento, gravados no aparelho) |
 | `/management` | placeholder |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |

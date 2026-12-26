@@ -1,5 +1,7 @@
 # Análise da foto pela famacha-api: plano de implementação
 
+> **Substituído em 26/12/2026.** A análise roda no aparelho, sem API nem login: os modelos ONNX executam numa página web oculta (`src/features/diagnosis/vision/`), o que funciona no Expo Go. O fluxo de telas descrito aqui foi mantido.
+
 > Execução: agy implementa, Claude revisa e faz os commits. Marque os passos (`- [x]`) ao concluir.
 
 **Objetivo:** "Usar foto" analisa de verdade: detecção da mucosa, recorte, recomendação, dados do animal e gravação no Histórico, funcionando no Expo Go.

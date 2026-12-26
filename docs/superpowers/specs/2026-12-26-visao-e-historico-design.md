@@ -25,7 +25,7 @@ Cada uma tem plano, branch e PR próprios.
 
 ### 2. Pipeline de visão (precisa de development build)
 
-> **Adiada em 2026-12-26:** por enquanto, só módulos do Expo Go, sem build. A análise usa `POST /api/vision/predict`, com internet e login: ver `docs/superpowers/plans/2026-12-26-analise-pela-api.md`. O desenho abaixo vale para quando houver build.
+> **Atualizado em 2026-12-26:** sem build por enquanto. Os modelos rodam no aparelho com `onnxruntime-web` numa página web oculta (componente DOM do Expo), offline depois do primeiro download: ver `src/features/diagnosis/vision/`. O desenho abaixo, com runtime nativo, vale para quando houver build.
 
 `analyzePhoto(uri): Promise<PipelineOutput>`, com as regras do PWA:
 
