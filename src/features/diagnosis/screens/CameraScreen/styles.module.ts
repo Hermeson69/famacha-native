@@ -40,12 +40,12 @@ export function createStyles(theme: AppTheme) {
       flex: 1,
       backgroundColor: FIXED_COLORS.scrim,
     },
-    cameraContainer: {
-      flex: 1,
-      backgroundColor: FIXED_COLORS.scrim,
-    },
     camera: {
-      ...StyleSheet.absoluteFill,
+      flex: 1,
+      width: '100%',
+      borderWidth: 0,
+      borderRadius: 0,
+      backgroundColor: FIXED_COLORS.scrim,
     },
     maskOverlay: {
       ...StyleSheet.absoluteFill,
@@ -121,6 +121,7 @@ export function createStyles(theme: AppTheme) {
     },
     mountErrorContainer: {
       flex: 1,
+      width: '100%',
       backgroundColor: theme.colors.background,
       alignItems: 'center',
       justifyContent: 'center',

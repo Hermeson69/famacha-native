@@ -32,7 +32,7 @@ src/
 │   ├── _layout.tsx       providers + ErrorBoundary raiz + Stack com gate do onboarding
 │   ├── +not-found.tsx    tela 404 com NotFoundPage do SDK
 │   ├── onboarding.tsx
-│   ├── camera.tsx        câmera em tela cheia (expo-camera + PermissionPage)
+│   ├── camera.tsx        câmera em tela cheia (CameraPreview + PermissionPage)
 │   ├── result.tsx        prévia das fotos capturadas ou escolhidas
 │   ├── result/[id].tsx   detalhe de uma análise salva no histórico
 │   └── (tabs)/           Home, Histórico, Gestão, Perfil
@@ -62,9 +62,10 @@ src/
 - **Onboarding:** substitui a página `/info` do PWA. Usa os slides do SDK, com
   indicador de passos animado pelo scroll (Reanimated).
 - **Diagnóstico (`diagnosis`):** a `CameraScreen` gerencia permissão via
-  `PermissionPage`, captura fotos com `expo-camera` e entrega em memória via
-  `photoHandoff` para a `ResultScreen` (prévia). A galeria usa `useGalleryPicker`
-  e também envia para `/result`.
+  `PermissionPage`, captura fotos com o `CameraPreview` do SDK e entrega em
+  memória via `photoHandoff` para a `ResultScreen` (prévia). A galeria usa
+  `useGalleryPicker` — que segue no `expo-image-picker` por causa da seleção
+  múltipla — e também envia para `/result`.
 - **Erros e 404:** cada tela exporta `RouteErrorBoundary` como `ErrorBoundary`
   (mantendo a barra de abas nas abas), o `_layout.tsx` raiz envolve o
   `RootNavigator` com o `ErrorBoundary` do SDK dentro de `AppProviders`, e

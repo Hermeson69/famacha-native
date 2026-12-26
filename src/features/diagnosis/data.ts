@@ -6,6 +6,7 @@ export const CAMERA_TEXTS = {
   torchOnLabel: 'Ligar flash',
   torchOffLabel: 'Desligar flash',
   captureLabel: 'Capturar foto',
+  notReady: 'Aguarde a câmera abrir e tente novamente.',
   captureError: 'Não foi possível capturar a foto. Tente novamente.',
   mountErrorTitle: 'Não foi possível abrir a câmera',
   mountErrorDescription:
