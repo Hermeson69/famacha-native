@@ -1,6 +1,5 @@
 import { createStore } from 'tempest-react-native-sdk/store';
 
-import { buildDevSampleRecords } from './devSamples';
 import { HistoryRepo } from './storage';
 import type { AnalysisPatch, AnalysisRecord, NewAnalysisRecord } from './types';
 
@@ -21,7 +20,6 @@ type MutationTracker = {
 };
 
 let inFlightLoad: Promise<void> | null = null;
-let devSamplesSeeded = false;
 let activeMutationTracker: MutationTracker | null = null;
 
 function sortByCreatedAtDesc(records: AnalysisRecord[]): AnalysisRecord[] {
@@ -46,18 +44,7 @@ export const useHistoryStore = createStore<HistoryState>((set, get) => ({
 
     inFlightLoad = (async () => {
       try {
-        let loaded = await HistoryRepo.list();
-        if (loaded.length === 0 && __DEV__ && !devSamplesSeeded) {
-          const samples = buildDevSampleRecords();
-          const seeded: AnalysisRecord[] = [];
-          for (const sample of samples) {
-            seeded.push(await HistoryRepo.save(sample));
-          }
-          devSamplesSeeded = true;
-          loaded = seeded;
-        } else if (loaded.length > 0) {
-          devSamplesSeeded = true;
-        }
+        const loaded = await HistoryRepo.list();
 
         set((state) => {
           const merged = new Map<string, AnalysisRecord>();

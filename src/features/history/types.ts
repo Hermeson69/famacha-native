@@ -14,7 +14,7 @@ export type AnalysisRecord = {
   updatedAt: number;
   imageOriginalUri: string | null;
   imageCropUri: string | null;
-  /** Null on records without a detection, such as the dev samples. */
+  /** Null on records without a detection. */
   detection: Detection | null;
   classification: {
     recommendation: FamachaRecommendation;

@@ -1,7 +1,7 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 const DB_NAME = 'famachapp.db';
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 let dbPromise: Promise<SQLiteDatabase> | null = null;
 
@@ -21,6 +21,11 @@ async function openAndMigrate(): Promise<SQLiteDatabase> {
           payload TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_analyses_created_at ON analyses (created_at);
+        -- Version 1 development builds filled the history with these fixed samples.
+        DELETE FROM analyses WHERE id IN (
+          'sample-1', 'sample-2', 'sample-3', 'sample-4',
+          'sample-5', 'sample-6', 'sample-7', 'sample-8'
+        );
         PRAGMA user_version = ${SCHEMA_VERSION};
       `);
     }

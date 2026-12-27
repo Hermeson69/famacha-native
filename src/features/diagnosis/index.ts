@@ -8,3 +8,4 @@ export {
 } from './photoHandoff';
 export { CameraScreen } from './screens/CameraScreen';
 export { ResultScreen } from './screens/ResultScreen';
+export { VisionLabScreen } from './screens/VisionLabScreen';

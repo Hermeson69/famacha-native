@@ -191,6 +191,14 @@ export function ProfileScreen() {
               style={({ pressed }) => pressed && styles.rowPressed}>
               <SettingsRow icon={InfoCircleIcon} label={PROFILE_TEXTS.guideLabel} />
             </Pressable>
+            {__DEV__ ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push(routes.visionLab)}
+                style={({ pressed }) => pressed && styles.rowPressed}>
+                <SettingsRow icon={InfoCircleIcon} label={PROFILE_TEXTS.visionLabLabel} />
+              </Pressable>
+            ) : null}
           </Card>
         </View>
       </ScrollView>

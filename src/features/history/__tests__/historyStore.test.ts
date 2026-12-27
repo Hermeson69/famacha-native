@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import type { AnalysisPatch, AnalysisRecord, NewAnalysisRecord } from '../types';
 
@@ -47,16 +47,9 @@ function loadStore() {
 }
 
 describe('useHistoryStore', () => {
-  const originalDev = (globalThis as { __DEV__?: boolean }).__DEV__;
-
   beforeEach(() => {
     jest.resetModules();
     jest.clearAllMocks();
-    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
-  });
-
-  afterEach(() => {
-    (globalThis as { __DEV__?: boolean }).__DEV__ = originalDev;
   });
 
   it('loads records into ready state, deduplicates concurrent loads, and skips reload once ready', async () => {
@@ -166,51 +159,13 @@ describe('useHistoryStore', () => {
     expect(useHistoryStore.getState().records.map((r) => r.id)).toEqual(['r3', 'r1']);
   });
 
-  it('seeds 8 dev samples once per app launch in __DEV__ when DB is empty, and stays empty outside __DEV__', async () => {
-    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
-    const persisted = new Map<string, AnalysisRecord>();
-    mockRepo.list.mockImplementation(async () =>
-      Array.from(persisted.values()).sort((a, b) => b.createdAt - a.createdAt)
-    );
-    mockRepo.save.mockImplementation(async (rec) => {
-      const saved: AnalysisRecord = { ...rec, updatedAt: rec.createdAt };
-      persisted.set(saved.id, saved);
-      return saved;
-    });
-    mockRepo.remove.mockImplementation(async (id) => {
-      persisted.delete(id);
-    });
+  it('keeps an empty history empty', async () => {
+    mockRepo.list.mockResolvedValueOnce([]);
 
     const { useHistoryStore } = loadStore();
     await useHistoryStore.getState().load();
 
-    expect(useHistoryStore.getState().records).toHaveLength(8);
-    expect(mockRepo.save).toHaveBeenCalledTimes(8);
-    for (const rec of useHistoryStore.getState().records) {
-      expect(rec.detection).toBeNull();
-      expect(['deworm', 'not_deworm']).toContain(rec.classification.rawClass);
-    }
-
-    // Delete all 8 records and trigger another load in the same app session
-    for (const rec of [...useHistoryStore.getState().records]) {
-      await useHistoryStore.getState().remove(rec.id);
-    }
-    expect(useHistoryStore.getState().records).toEqual([]);
-
-    useHistoryStore.setState({ status: 'idle' });
-    await useHistoryStore.getState().load();
-    expect(useHistoryStore.getState().records).toEqual([]);
-    expect(mockRepo.save).toHaveBeenCalledTimes(8);
-
-    // Outside __DEV__, empty DB remains empty
-    jest.resetModules();
-    jest.clearAllMocks();
-    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
-    mockRepo.list.mockResolvedValueOnce([]);
-
-    const { useHistoryStore: prodStore } = loadStore();
-    await prodStore.getState().load();
-    expect(prodStore.getState().records).toEqual([]);
+    expect(useHistoryStore.getState()).toMatchObject({ status: 'ready', records: [] });
     expect(mockRepo.save).not.toHaveBeenCalled();
   });
 });

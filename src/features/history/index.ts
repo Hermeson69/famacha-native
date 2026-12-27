@@ -1,3 +1,6 @@
+export { AnalysisImageCard } from './components/AnalysisImageCard';
+export { AnimalFields, isAnimalIdTooLong } from './components/AnimalFields';
+export { RecommendationCard } from './components/RecommendationCard';
 export { DETAIL_TEXTS, HISTORY_TEXTS } from './data';
 export {
   type AdvancedFilter,
