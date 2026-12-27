@@ -113,3 +113,6 @@ export const FONT_SIZES = {
   textXs: 12,
   textTiny: 11,
 } as const;
+
+/** Boot screen green, light and dark. Keep equal to `expo-splash-screen` in app.json. */
+export const SPLASH_BACKGROUND = '#165A3B';

@@ -1,13 +1,14 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useUserPreferences } from 'tempest-react-native-sdk';
 import { ErrorBoundary, type ErrorBoundaryRenderProps } from 'tempest-react-native-sdk/error-boundary';
-import { BootScreen } from 'tempest-react-native-sdk/layouts';
 import { ErrorPage } from 'tempest-react-native-sdk/screens';
 
 import { restoreSession } from '@/core/auth';
 import { AppProviders } from '@/core/providers/AppProviders';
+import { AppSplash } from '@/shared/components';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -24,37 +25,36 @@ function RootErrorFallback({ error, reset }: ErrorBoundaryRenderProps) {
 }
 
 /**
- * Onboarding gate: until the SDK preferences are read from storage the boot
- * screen shows (the native splash covers it). After that, `Stack.Protected`
- * exposes either the onboarding or the tabs; `completeOnboarding` /
+ * Onboarding gate: until the SDK preferences are read from storage only the
+ * brand splash shows. After that, the first screen mounts behind it and
+ * `Stack.Protected` exposes either the onboarding or the tabs; `completeOnboarding` /
  * `resetOnboarding` flip the guard and the router swaps the screen.
  */
 function RootNavigator() {
   const { isHydrated, hasCompletedOnboarding } = useUserPreferences();
 
   useEffect(() => {
-    if (isHydrated) SplashScreen.hide();
-  }, [isHydrated]);
-
-  useEffect(() => {
     void restoreSession();
   }, []);
 
-  if (!isHydrated) return <BootScreen />;
-
   return (
-    <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
-      <Stack.Protected guard={!hasCompletedOnboarding}>
-        <Stack.Screen name="onboarding" />
-      </Stack.Protected>
-      <Stack.Protected guard={hasCompletedOnboarding}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="login" />
-        <Stack.Screen name="camera" />
-        <Stack.Screen name="result" />
-        <Stack.Screen name="result/[id]" />
-      </Stack.Protected>
-    </Stack>
+    <View style={styles.root}>
+      {isHydrated ? (
+        <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+          <Stack.Protected guard={!hasCompletedOnboarding}>
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+          <Stack.Protected guard={hasCompletedOnboarding}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="login" />
+            <Stack.Screen name="camera" />
+            <Stack.Screen name="result" />
+            <Stack.Screen name="result/[id]" />
+          </Stack.Protected>
+        </Stack>
+      ) : null}
+      <AppSplash isReady={isHydrated} />
+    </View>
   );
 }
 
@@ -67,3 +67,9 @@ export default function RootLayout() {
     </AppProviders>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});
