@@ -21,12 +21,24 @@ export function createStyles(theme: AppTheme) {
       flex: 1,
       minWidth: 0,
     },
+    textGroup: {
+      flexShrink: 1,
+      gap: 2,
+    },
     label: {
       flexShrink: 1,
       fontSize: FONT_SIZES.textSmall,
       lineHeight: Math.round(FONT_SIZES.textSmall * 1.3),
       fontWeight: '500',
       color: theme.colors.text,
+    },
+    labelDanger: {
+      color: theme.colors.danger,
+    },
+    hint: {
+      fontSize: FONT_SIZES.textXs,
+      lineHeight: 16,
+      color: theme.colors.textMuted,
     },
   });
 }

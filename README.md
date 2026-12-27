@@ -9,7 +9,7 @@ Stack: Expo SDK 58, React Native 0.88, React 19, Expo Router, TypeScript estrito
 
 ```bash
 npm install
-cp .env.example .env.local # opcional: ajuste as variáveis EXPO_PUBLIC_* para o ambiente
+cp .env.example .env.local # defina EXPO_PUBLIC_FAMACHA_API_URL para habilitar o login
 npx expo start
 ```
 
@@ -33,14 +33,17 @@ src/
 │   ├── _layout.tsx       providers + ErrorBoundary raiz + Stack com gate do onboarding
 │   ├── +not-found.tsx    tela 404 com NotFoundPage do SDK
 │   ├── onboarding.tsx
+│   ├── login.tsx         tela de login com e-mail e senha (`LoginScreen`)
 │   ├── camera.tsx        câmera em tela cheia (CameraPreview + PermissionPage)
 │   ├── result.tsx        prévia das fotos capturadas ou escolhidas
 │   ├── result/[id].tsx   detalhe de uma análise salva no histórico
 │   └── (tabs)/           Home, Histórico, Gestão, Perfil
 ├── core/
+│   ├── auth/             sessão com a `famacha-api` (`createTempestAuth`), conta e erros PT-BR
 │   ├── constants/        app.ts, routes.ts
-│   └── providers/        AppProviders (SDK + tema da marca)
+│   └── providers/        AppProviders (SDK, tema da marca e `SessionExpiredNotice`)
 ├── features/
+│   ├── auth/             LoginScreen e validação de credenciais
 │   ├── diagnosis/        CameraScreen, ResultScreen, photoHandoff em memória
 │   ├── history/          Histórico e detalhe persistentes
 │   │   ├── storage/      database.ts (expo-sqlite), photos.ts (expo-file-system), historyRepo(.web).ts
@@ -83,10 +86,11 @@ src/
 | Tela do PWA | Native |
 | --- | --- |
 | `/info` | Onboarding ✅ |
+| `/login` | Login ✅ (e-mail e senha com a `famacha-api`; "Entrar com IAGRO" pendente) |
 | `/` | Home ✅ (câmera e galeria) |
 | `/camera` | Câmera ✅ (permissão, flash e captura) |
 | `/result` | Prévia ✅ (somente prévia; análise por IA pendente) |
-| `/profile` | Perfil ✅ (tema, tipo de usuário e sobre; conta, sincronização e notificações dependem do login) |
+| `/profile` | Perfil ✅ (conta, tema, tipo de usuário e sobre; sincronização e notificações pendentes) |
 | `/history`, `/result/:id` | Histórico ✅ (com dados de exemplo em desenvolvimento, gravados no aparelho; criação pela análise pendente) |
 | `/management` | placeholder |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |
