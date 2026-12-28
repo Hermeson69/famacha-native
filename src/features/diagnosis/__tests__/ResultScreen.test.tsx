@@ -6,6 +6,7 @@ import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
 import { ToastProvider } from 'tempest-react-native-sdk/ui';
 
 import { useHistoryStore } from '@/features/history';
+import { useAppStore } from '@/shared/stores/appStore';
 
 import { clearPhotoHandoff, peekPhotoHandoff, putPhotoHandoff } from '../photoHandoff';
 import { ResultScreen } from '../screens/ResultScreen';
@@ -116,6 +117,7 @@ describe('ResultScreen', () => {
     mockEngine.status = { state: 'ready', loadMs: 1 };
     jest.spyOn(BackHandler, 'addEventListener').mockReturnValue({ remove: jest.fn() });
     mockAdd.mockImplementation(async (record) => record);
+    useAppStore.setState({ userType: 'comum' });
     useHistoryStore.setState({ add: mockAdd as never });
     mockAnalyzePhoto.mockImplementation(async (uri) => ({
       imageOriginalUri: uri,
@@ -408,5 +410,101 @@ describe('ResultScreen', () => {
     expect(screen.queryByTestId('preview-image:file:///initial.jpg')).toBeNull();
     expect(screen.getByText('1 de 2')).toBeOnTheScreen();
     expect(screen.getByText('Usar 2 fotos')).toBeOnTheScreen();
+  });
+
+  it('shows no radios and saves vetScore as null for comum profile', async () => {
+    putPhotoHandoff({ source: 'gallery', photos: [photo('one')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+
+    expect(await screen.findByText('Salvar análise')).toBeOnTheScreen();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+
+    await fireEvent.press(screen.getByText('Salvar análise'));
+
+    await waitFor(() => {
+      expect(mockAdd).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vetScore: null,
+        })
+      );
+    });
+  });
+
+  it('lets analista pick FAMACHA 2 and saves vetScore 2 without changing classification', async () => {
+    useAppStore.setState({ userType: 'analista' });
+    putPhotoHandoff({ source: 'gallery', photos: [photo('one')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+
+    const option2 = await screen.findByRole('radio', { name: 'FAMACHA 2' });
+    await fireEvent.press(option2);
+    expect(option2).toBeChecked();
+
+    await fireEvent.press(screen.getByText('Salvar análise'));
+
+    await waitFor(() => {
+      expect(mockAdd).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vetScore: 2,
+          classification: {
+            recommendation: 'nao_vermifugar',
+            confidence: 0.8,
+            rawClass: 'not_deworm',
+          },
+        })
+      );
+    });
+  });
+
+  it('allows analista to save without choosing a FAMACHA score (vetScore: null)', async () => {
+    useAppStore.setState({ userType: 'analista' });
+    putPhotoHandoff({ source: 'gallery', photos: [photo('one')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+
+    const radios = await screen.findAllByRole('radio');
+    expect(radios).toHaveLength(5);
+    for (const radio of radios) {
+      expect(radio).not.toBeChecked();
+    }
+
+    const saveButton = screen.getByRole('button', { name: 'Salvar análise' });
+    expect(saveButton).not.toBeDisabled();
+    await fireEvent.press(saveButton);
+
+    await waitFor(() => {
+      expect(mockAdd).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vetScore: null,
+        })
+      );
+    });
+  });
+
+  it('starts each photo with no FAMACHA score selected in multi-photo flow for analista', async () => {
+    useAppStore.setState({ userType: 'analista' });
+    putPhotoHandoff({ source: 'gallery', photos: [photo('one'), photo('two')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar 2 fotos'));
+
+    expect(await screen.findByText('Foto 1 de 2')).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByRole('radio', { name: 'FAMACHA 5' }));
+    await fireEvent.press(screen.getByText('Salvar e ir para próxima'));
+
+    expect(await screen.findByText('Foto 2 de 2')).toBeOnTheScreen();
+    const secondPhotoRadios = await screen.findAllByRole('radio');
+    expect(secondPhotoRadios).toHaveLength(5);
+    for (const radio of secondPhotoRadios) {
+      expect(radio).not.toBeChecked();
+    }
+
+    await fireEvent.press(screen.getByText('Salvar análise'));
+
+    await waitFor(() => {
+      expect(mockAdd).toHaveBeenCalledTimes(2);
+    });
+    expect(mockAdd).toHaveBeenNthCalledWith(1, expect.objectContaining({ vetScore: 5 }));
+    expect(mockAdd).toHaveBeenNthCalledWith(2, expect.objectContaining({ vetScore: null }));
   });
 });
