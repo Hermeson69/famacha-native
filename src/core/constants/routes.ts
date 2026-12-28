@@ -10,4 +10,13 @@ export const routes = {
   management: '/management',
   profile: '/profile',
   onboarding: '/onboarding',
+  login: '/login',
+  camera: '/camera',
+  result: '/result',
+  visionLab: '/vision-lab',
 } as const satisfies Record<string, Href>;
+
+/** Builds the typed route for a saved analysis detail page. */
+export function resultDetail(id: string): Href {
+  return `/result/${encodeURIComponent(id)}` as const;
+}
