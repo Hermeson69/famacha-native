@@ -1,5 +1,6 @@
 export { AnalysisImageCard } from './components/AnalysisImageCard';
 export { AnimalFields, isAnimalIdTooLong } from './components/AnimalFields';
+export { FamachaScale } from './components/FamachaScale';
 export { RecommendationCard } from './components/RecommendationCard';
 export { DETAIL_TEXTS, HISTORY_TEXTS } from './data';
 export {

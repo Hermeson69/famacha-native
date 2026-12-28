@@ -66,6 +66,7 @@ export const DETAIL_TEXTS = {
   analyzedAtLabel: 'Data da análise',
   notesLabel: 'Observações',
   scaleTitle: 'OPINIÃO DO ANALISTA',
+  scaleGroupLabel: 'Pontuação FAMACHA do analista',
   scalePending: 'Pendente',
   scaleNonDeworm: 'Não Vermifugar',
   scaleDeworm: 'Vermifugar',

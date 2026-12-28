@@ -4,6 +4,8 @@ import React from 'react';
 import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
 import { ToastProvider } from 'tempest-react-native-sdk/ui';
 
+import { useAppStore } from '@/shared/stores/appStore';
+
 import { useHistoryStore } from '../historyStore';
 import { AnalysisDetailScreen } from '../screens/AnalysisDetailScreen';
 import type { AnalysisPatch, AnalysisRecord, NewAnalysisRecord } from '../types';
@@ -99,6 +101,7 @@ describe('AnalysisDetailScreen', () => {
     (globalThis as { __DEV__?: boolean }).__DEV__ = false;
     mockSearchParams = { id: 'rec%100' };
     mockRouter.canGoBack.mockReturnValue(true);
+    useAppStore.setState({ userType: 'comum' });
     useHistoryStore.setState({ records: [], status: 'idle' });
     mockRepo.list.mockResolvedValue([PENDING_RECORD, VALIDATED_RECORD]);
   });
@@ -358,5 +361,136 @@ describe('AnalysisDetailScreen', () => {
 
     resolveRemove();
     await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/history'));
+  });
+
+  it('keeps read-only scale without radios and omits vetScore from patch for comum profile', async () => {
+    mockRepo.update.mockResolvedValueOnce({
+      ...PENDING_RECORD,
+      animalId: 'OV-105',
+      updatedAt: 9999,
+    });
+
+    await renderDetailScreen();
+    const input = await screen.findByLabelText('Identificação do Animal');
+
+    expect(screen.getByLabelText('FAMACHA do analista: pendente')).toBeOnTheScreen();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+
+    await fireEvent.changeText(input, 'OV-105');
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(mockRepo.update).toHaveBeenCalledTimes(1);
+    });
+    const [, patch] = mockRepo.update.mock.calls[0];
+    expect(patch).toEqual({ animalId: 'OV-105', species: 'ovino' });
+    expect('vetScore' in patch).toBe(false);
+  });
+
+  it('lets analista pick a pending FAMACHA score, saves vetScore, keeps it selected, and disables save', async () => {
+    useAppStore.setState({ userType: 'analista' });
+    mockRepo.update.mockResolvedValueOnce({
+      ...PENDING_RECORD,
+      vetScore: 3,
+      updatedAt: 9999,
+    });
+
+    await renderDetailScreen();
+
+    const radios = await screen.findAllByRole('radio');
+    expect(radios).toHaveLength(5);
+    for (const radio of radios) {
+      expect(radio).not.toBeChecked();
+    }
+    expect(screen.queryByLabelText('FAMACHA do analista: pendente')).toBeNull();
+
+    const saveButton = screen.getByRole('button', { name: 'Salvar alterações' });
+    expect(saveButton).toBeDisabled();
+
+    const option3 = screen.getByRole('radio', { name: 'FAMACHA 3' });
+    await fireEvent.press(option3);
+    expect(option3).toBeChecked();
+    expect(saveButton).not.toBeDisabled();
+
+    await fireEvent.press(saveButton);
+
+    await waitFor(() => {
+      expect(mockRepo.update).toHaveBeenCalledWith('rec%100', {
+        animalId: 'OV-104',
+        species: 'ovino',
+        vetScore: 3,
+      });
+    });
+    expect(await screen.findByText('Análise atualizada.')).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'FAMACHA 3' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
+  });
+
+  it('shows existing vetScore 4 checked for analista and saves updated vetScore 2', async () => {
+    useAppStore.setState({ userType: 'analista' });
+    mockSearchParams = { id: 'rec-2' };
+    mockRepo.update.mockResolvedValueOnce({
+      ...VALIDATED_RECORD,
+      vetScore: 2,
+      updatedAt: 9999,
+    });
+
+    await renderDetailScreen();
+
+    expect(await screen.findByRole('radio', { name: 'FAMACHA 4' })).toBeChecked();
+    expect(screen.queryByLabelText('FAMACHA do analista: 4 de 5')).toBeNull();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'FAMACHA 2' }));
+    expect(screen.getByRole('radio', { name: 'FAMACHA 2' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'FAMACHA 4' })).not.toBeChecked();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(mockRepo.update).toHaveBeenCalledWith('rec-2', {
+        animalId: 'OV-104',
+        species: 'ovino',
+        vetScore: 2,
+      });
+    });
+  });
+
+  it('keeps selected vetScore and enabled save button when saving fails for analista', async () => {
+    useAppStore.setState({ userType: 'analista' });
+    mockRepo.update.mockRejectedValueOnce(new Error('disk full'));
+
+    await renderDetailScreen();
+    const option5 = await screen.findByRole('radio', { name: 'FAMACHA 5' });
+    await fireEvent.press(option5);
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(
+      await screen.findByText('Não foi possível salvar a análise. Tente novamente.')
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'FAMACHA 5' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Salvar alterações' })).not.toBeDisabled();
+  });
+
+  it('preserves vetScore changed while save is in flight and keeps Salvar alterações enabled', async () => {
+    useAppStore.setState({ userType: 'analista' });
+    let resolveUpdate!: (value: AnalysisRecord | null) => void;
+    mockRepo.update.mockImplementationOnce(
+      () =>
+        new Promise<AnalysisRecord | null>((resolve) => {
+          resolveUpdate = resolve;
+        })
+    );
+
+    await renderDetailScreen();
+    await fireEvent.press(await screen.findByRole('radio', { name: 'FAMACHA 3' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'FAMACHA 5' }));
+
+    resolveUpdate({ ...PENDING_RECORD, vetScore: 3, updatedAt: 9000 });
+    expect(await screen.findByText('Análise atualizada.')).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'FAMACHA 5' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'FAMACHA 3' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Salvar alterações' })).not.toBeDisabled();
   });
 });

@@ -19,11 +19,14 @@ import {
 import {
   AnalysisImageCard,
   AnimalFields,
+  FamachaScale,
   isAnimalIdTooLong,
   RecommendationCard,
   type Species,
   useHistoryStore,
+  type VetScore,
 } from '@/features/history';
+import { useAppStore } from '@/shared/stores/appStore';
 
 import { engineFailure, logAnalysisError, toAnalysisFailure } from '../../analysisFailure';
 import { ANALYSIS_ERRORS, ANALYSIS_TEXTS, type AnalysisFailure } from '../../data';
@@ -76,11 +79,14 @@ export function PhotoStep({
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const add = useHistoryStore((state) => state.add);
+  const userType = useAppStore((state) => state.userType);
+  const isAnalyst = userType === 'analista';
   const { status, run, restart } = engine;
 
   const [result, setResult] = useState<Outcome>({ state: 'running' });
   const [animalId, setAnimalId] = useState('');
   const [species, setSpecies] = useState<Species>('ovino');
+  const [vetScore, setVetScore] = useState<VetScore | null>(null);
   const [saving, setSaving] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const savingRef = useRef(false);
@@ -155,7 +161,7 @@ export function PhotoStep({
         classification: analysis.classification,
         animalId: animalId.trim(),
         species,
-        vetScore: null,
+        vetScore: isAnalyst ? vetScore : null,
         notes: '',
       });
       toast.success(ANALYSIS_TEXTS.saved);
@@ -166,7 +172,7 @@ export function PhotoStep({
       savingRef.current = false;
       setSaving(false);
     }
-  }, [add, animalId, onSaved, result, species, toast]);
+  }, [add, animalId, isAnalyst, onSaved, result, species, toast, vetScore]);
 
   const skipButton = isOnly ? null : (
     <Button
@@ -209,6 +215,7 @@ export function PhotoStep({
                 onAnimalIdChange={setAnimalId}
                 onSpeciesChange={setSpecies}
               />
+              {isAnalyst ? <FamachaScale vetScore={vetScore} onChange={setVetScore} /> : null}
             </View>
             <View style={styles.actions}>
               <Button

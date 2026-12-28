@@ -50,6 +50,9 @@ export function createStyles(theme: AppTheme) {
       borderColor: theme.colors.text,
       transform: [{ translateY: -2 }],
     },
+    cellPressed: {
+      opacity: 0.85,
+    },
     cellNumber: {
       fontSize: FONT_SIZES.headingSm,
       lineHeight: 22,
