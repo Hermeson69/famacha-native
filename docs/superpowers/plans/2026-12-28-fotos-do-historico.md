@@ -27,8 +27,8 @@
 - Em `__DEV__`, um `console.warn` com o caminho procurado, uma vez por arquivo (não repetir a cada leitura da lista).
 - O nome do arquivo no banco não muda: se a foto voltar a existir, ela volta a aparecer.
 
-- [ ] Testes que falham: foto existente devolve o caminho; foto apagada devolve `null` em `list`, `getById` e `update`, sem alterar o que está gravado; o aviso sai uma vez por arquivo.
-- [ ] Implementar; os testes passam.
+- [x] Testes que falham: foto existente devolve o caminho; foto apagada devolve `null` em `list`, `getById` e `update`, sem alterar o que está gravado; o aviso sai uma vez por arquivo.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 2: foto que existe mas não abre
 
@@ -38,11 +38,11 @@
 - A falha vale só para aquele caminho: se o caminho mudar, ou ao alternar entre Original e Recorte, a outra imagem tenta carregar normalmente.
 - Se os dois componentes ficarem com a mesma lógica, extrair um único componente ou hook em vez de duplicar.
 
-- [ ] Testes que falham: erro ao carregar mostra a indicação no cartão e no detalhe; Recorte com erro não esconde a Original.
-- [ ] Implementar; os testes passam.
+- [x] Testes que falham: erro ao carregar mostra a indicação no cartão e no detalhe; Recorte com erro não esconde a Original.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 3: conferência
 
-- [ ] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos.
-- [ ] `npx jest src/features/history src/features/diagnosis --maxWorkers=2` passa.
-- [ ] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.
+- [x] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos.
+- [x] `npx jest src/features/history src/features/diagnosis --maxWorkers=2` passa.
+- [x] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.
