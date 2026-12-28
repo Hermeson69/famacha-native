@@ -20,6 +20,7 @@ import {
 } from 'tempest-react-native-sdk/ui';
 
 import { routes } from '@/core/constants';
+import { useAppStore } from '@/shared/stores/appStore';
 
 import { AnalysisImageCard } from '../../components/AnalysisImageCard';
 import { FamachaScale } from '../../components/FamachaScale';
@@ -49,6 +50,7 @@ export function AnalysisDetailScreen() {
   const load = useHistoryStore((state) => state.load);
   const update = useHistoryStore((state) => state.update);
   const remove = useHistoryStore((state) => state.remove);
+  const userType = useAppStore((state) => state.userType);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -223,7 +225,7 @@ export function AnalysisDetailScreen() {
             </View>
           ) : null}
 
-          <FamachaScale vetScore={record.vetScore} />
+          {userType === 'comum' ? <FamachaScale vetScore={record.vetScore} /> : null}
         </View>
 
         <Button
