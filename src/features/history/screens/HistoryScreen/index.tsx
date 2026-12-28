@@ -1,3 +1,6 @@
+import { ChecklistIcon } from '@solar-icons/react-native/linear/checklist';
+import { CloseIcon } from '@solar-icons/react-native/linear/close';
+import { ExportIcon } from '@solar-icons/react-native/linear/export';
 import { InboxIcon } from '@solar-icons/react-native/linear/inbox';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -6,6 +9,7 @@ import { useStyles, useTheme } from 'tempest-react-native-sdk';
 import { useDraftFilters } from 'tempest-react-native-sdk/hooks';
 import {
   AppBar,
+  Button,
   EmptyState,
   ErrorState,
   Spinner,
@@ -14,6 +18,7 @@ import {
 
 import { resultDetail } from '@/core/constants';
 
+import { ExportProgress } from '../../components/ExportProgress';
 import { FilterPills } from '../../components/FilterPills';
 import { FilterSheet } from '../../components/FilterSheet';
 import { RecordCard } from '../../components/RecordCard';
@@ -30,6 +35,7 @@ import {
 import { useHistoryStore } from '../../historyStore';
 import type { AnalysisRecord } from '../../types';
 import { createStyles } from './styles.module';
+import { useHistoryExport } from './useHistoryExport';
 
 type HistorySection = {
   title: string;
@@ -38,7 +44,8 @@ type HistorySection = {
 
 /**
  * History screen: left-aligned title, search bar ending in the filter button,
- * FAMACHA level chips, advanced filter bottom sheet, and day-grouped cards.
+ * FAMACHA level chips, advanced filter bottom sheet, day-grouped cards, and
+ * analyst-only ZIP export with optional multi-selection.
  */
 export function HistoryScreen() {
   const theme = useTheme();
@@ -67,6 +74,21 @@ export function HistoryScreen() {
     [filtered]
   );
 
+  const {
+    canExport,
+    isSelecting,
+    selectedIds,
+    selectedCount,
+    exporting,
+    progress,
+    enterSelection,
+    enterSelectionWith,
+    cancelSelection,
+    toggleSelection,
+    exportFiltered,
+    exportSelected,
+  } = useHistoryExport(filtered);
+
   const header = (
     <View>
       <SearchToolbar
@@ -79,7 +101,41 @@ export function HistoryScreen() {
     </View>
   );
 
-  const appBar = (
+  const appBar = isSelecting ? (
+    <AppBar
+      bordered={false}
+      style={styles.appBar}
+      leading={
+        <Button
+          label={HISTORY_TEXTS.cancelSelectionLabel}
+          accessibilityLabel={HISTORY_TEXTS.cancelSelectionLabel}
+          variant="ghost"
+          size="sm"
+          iconOnly
+          disabled={exporting}
+          leftIcon={<CloseIcon size={20} color={theme.colors.text} />}
+          onPress={cancelSelection}
+        />
+      }
+      title={
+        <ThemedText accessibilityRole="header" style={styles.headerTitle}>
+          {HISTORY_TEXTS.selectionCount(selectedCount)}
+        </ThemedText>
+      }
+      actions={
+        <Button
+          label={HISTORY_TEXTS.exportSelectedLabel}
+          accessibilityLabel={HISTORY_TEXTS.exportSelectedLabel}
+          variant="ghost"
+          size="sm"
+          iconOnly
+          disabled={exporting || selectedCount === 0}
+          leftIcon={<ExportIcon size={20} color={theme.colors.text} />}
+          onPress={() => void exportSelected()}
+        />
+      }
+    />
+  ) : (
     <AppBar
       bordered={false}
       style={styles.appBar}
@@ -87,6 +143,32 @@ export function HistoryScreen() {
         <ThemedText accessibilityRole="header" style={styles.headerTitle}>
           {HISTORY_TEXTS.appBarTitle}
         </ThemedText>
+      }
+      actions={
+        canExport ? (
+          <>
+            <Button
+              label={HISTORY_TEXTS.selectAnalysesLabel}
+              accessibilityLabel={HISTORY_TEXTS.selectAnalysesLabel}
+              variant="ghost"
+              size="sm"
+              iconOnly
+              disabled={exporting || filtered.length === 0}
+              leftIcon={<ChecklistIcon size={20} color={theme.colors.text} />}
+              onPress={enterSelection}
+            />
+            <Button
+              label={HISTORY_TEXTS.exportHistoryLabel}
+              accessibilityLabel={HISTORY_TEXTS.exportHistoryLabel}
+              variant="ghost"
+              size="sm"
+              iconOnly
+              disabled={exporting || filtered.length === 0}
+              leftIcon={<ExportIcon size={20} color={theme.colors.text} />}
+              onPress={() => void exportFiltered()}
+            />
+          </>
+        ) : undefined
       }
     />
   );
@@ -120,11 +202,12 @@ export function HistoryScreen() {
   return (
     <View style={styles.page}>
       {appBar}
+      {exporting && canExport ? <ExportProgress progress={progress} /> : null}
 
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}
-        ListHeaderComponent={header}
+        ListHeaderComponent={isSelecting ? undefined : header}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <EmptyState
@@ -147,7 +230,20 @@ export function HistoryScreen() {
           <View style={styles.itemWrap}>
             <RecordCard
               record={item}
-              onPress={() => router.push(resultDetail(item.id))}
+              selected={isSelecting ? selectedIds.has(item.id) : undefined}
+              disabled={exporting}
+              onPress={() => {
+                if (isSelecting) {
+                  toggleSelection(item.id);
+                } else {
+                  router.push(resultDetail(item.id));
+                }
+              }}
+              onLongPress={
+                canExport && !isSelecting && !exporting
+                  ? () => enterSelectionWith(item.id)
+                  : undefined
+              }
             />
           </View>
         )}

@@ -102,6 +102,19 @@ class Directory {
   }
 }
 
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+
+function normalizeWriteContent(content) {
+  if (content instanceof Uint8Array) {
+    return new Uint8Array(content);
+  }
+  if (content instanceof ArrayBuffer) {
+    return new Uint8Array(content);
+  }
+  return String(content);
+}
+
 class File {
   constructor(...uris) {
     this.uri = joinUris(...uris);
@@ -119,13 +132,22 @@ class File {
     return getState().files.has(this.uri);
   }
 
+  get size() {
+    const state = getState();
+    if (!state.files.has(this.uri)) return 0;
+    const content = state.files.get(this.uri);
+    return content instanceof Uint8Array
+      ? content.byteLength
+      : textEncoder.encode(content).byteLength;
+  }
+
   write(content) {
     const state = getState();
     const parent = dirnameUri(this.uri);
     if (!state.dirs.has(parent)) {
       new Directory(parent).create({ intermediates: true, idempotent: true });
     }
-    state.files.set(this.uri, String(content));
+    state.files.set(this.uri, normalizeWriteContent(content));
     return Promise.resolve();
   }
 
@@ -135,7 +157,7 @@ class File {
     if (!state.dirs.has(parent)) {
       new Directory(parent).create({ intermediates: true, idempotent: true });
     }
-    state.files.set(this.uri, String(content));
+    state.files.set(this.uri, normalizeWriteContent(content));
   }
 
   text() {
@@ -143,7 +165,23 @@ class File {
     if (!state.files.has(this.uri)) {
       return Promise.reject(new Error(`File does not exist: ${this.uri}`));
     }
-    return Promise.resolve(state.files.get(this.uri));
+    const content = state.files.get(this.uri);
+    return Promise.resolve(
+      content instanceof Uint8Array ? textDecoder.decode(content) : content
+    );
+  }
+
+  bytes() {
+    const state = getState();
+    if (!state.files.has(this.uri)) {
+      return Promise.reject(new Error(`File does not exist: ${this.uri}`));
+    }
+    const content = state.files.get(this.uri);
+    return Promise.resolve(
+      content instanceof Uint8Array
+        ? new Uint8Array(content)
+        : textEncoder.encode(content)
+    );
   }
 
   async copy(destination, options = {}) {
@@ -166,7 +204,11 @@ class File {
     if (state.files.has(targetUri) && !options.overwrite) {
       throw new Error(`DestinationAlreadyExists: ${targetUri}`);
     }
-    state.files.set(targetUri, state.files.get(this.uri));
+    const content = state.files.get(this.uri);
+    state.files.set(
+      targetUri,
+      content instanceof Uint8Array ? new Uint8Array(content) : content
+    );
   }
 
   delete() {

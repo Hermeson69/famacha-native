@@ -91,6 +91,6 @@ src/
 | `/camera` | Câmera ✅ (permissão, flash e captura) |
 | `/result` | Prévia e análise ✅ (modelos ONNX no aparelho, numa página web oculta; internet só para baixar os modelos na primeira vez; perfil Analista pode marcar o nível FAMACHA de 1 a 5) |
 | `/profile` | Perfil ✅ (conta, tema, tipo de usuário e sobre; sincronização e notificações pendentes) |
-| `/history`, `/result/:id` | Histórico ✅ (análises gravadas no aparelho; perfil Analista pode marcar o nível FAMACHA de 1 a 5) |
+| `/history`, `/result/:id` | Histórico ✅ (análises gravadas no aparelho; perfil Analista pode marcar o nível FAMACHA de 1 a 5 e exportar as análises em ZIP com planilha e imagens) |
 | `/management` | placeholder |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |

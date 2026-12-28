@@ -20,8 +20,29 @@ export function createStyles(theme: AppTheme) {
       borderColor: theme.colors.border,
       borderRadius: 16,
     },
+    cardSelected: {
+      borderWidth: 2,
+      borderColor: theme.colors.accent,
+      padding: 11,
+    },
     cardPressed: {
       backgroundColor: theme.colors.surfaceSubtle,
+    },
+    cardDisabled: {
+      opacity: 0.6,
+    },
+    selectionIndicator: {
+      width: 24,
+      height: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    selectionUnchecked: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 1.5,
+      borderColor: theme.colors.border,
     },
     thumb: {
       width: THUMB_SIZE,
