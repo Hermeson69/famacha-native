@@ -1,11 +1,11 @@
 import { GalleryIcon } from '@solar-icons/react-native/linear/gallery';
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useStyles, useTheme } from 'tempest-react-native-sdk';
 import { ThemedText } from 'tempest-react-native-sdk/ui';
 
 import { DETAIL_TEXTS } from '../../data';
+import { AnalysisPhoto } from '../AnalysisPhoto';
 import { createStyles } from './styles.module';
 
 type ImageView = 'original' | 'crop';
@@ -30,20 +30,18 @@ export function AnalysisImageCard({ originalUri, cropUri }: AnalysisImageCardPro
   return (
     <View style={styles.card}>
       <View style={styles.imageWrap}>
-        {activeImageUri ? (
-          <Image
-            source={{ uri: activeImageUri }}
-            style={styles.image}
-            contentFit="cover"
-          />
-        ) : (
-          <View style={styles.imagePlaceholder}>
-            <GalleryIcon size={32} color={theme.colors.textMuted} />
-            <ThemedText style={styles.imagePlaceholderText}>
-              {DETAIL_TEXTS.noImageLabel}
-            </ThemedText>
-          </View>
-        )}
+        <AnalysisPhoto
+          uri={activeImageUri}
+          style={styles.image}
+          fallback={
+            <View style={styles.imagePlaceholder}>
+              <GalleryIcon size={32} color={theme.colors.textMuted} />
+              <ThemedText style={styles.imagePlaceholderText}>
+                {DETAIL_TEXTS.noImageLabel}
+              </ThemedText>
+            </View>
+          }
+        />
       </View>
 
       <View style={styles.imageToolbar}>

@@ -24,6 +24,39 @@ const mockRouter = {
   back: jest.fn(),
 };
 
+jest.mock('expo-image', () => {
+  const ReactActual = jest.requireActual<typeof import('react')>('react');
+  const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
+  const HostView = RNView as unknown as React.ComponentType<{
+    testID: string;
+    onError?: (event: { error: string }) => void;
+  }>;
+
+  return {
+    Image: (props: {
+      source?: { uri?: string };
+      contentFit?: string;
+      onError?: (event: { error: string }) => void;
+    }) =>
+      ReactActual.createElement(HostView, {
+        testID: `history-image:${props.source?.uri ?? ''}`,
+        onError: props.onError,
+      }),
+  };
+});
+
+jest.mock('@solar-icons/react-native/linear/gallery', () => {
+  const ReactActual = jest.requireActual<typeof import('react')>('react');
+  const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
+
+  return {
+    GalleryIcon: () =>
+      ReactActual.createElement(RNView, {
+        testID: 'history-gallery-fallback',
+      }),
+  };
+});
+
 jest.mock('expo-router', () => ({
   router: {
     push: (...args: unknown[]) => mockRouter.push(...args),
@@ -524,5 +557,37 @@ describe('HistoryScreen', () => {
     });
     expect(screen.queryByText('1 selecionada')).toBeNull();
     expect(screen.getByLabelText('Selecionar análises')).toBeOnTheScreen();
+  });
+
+  it('shows fallback icon and warns in __DEV__ on image load error, and retries when URI changes', async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockRepo.list.mockResolvedValueOnce([
+      { ...SAMPLE_RECORDS[0], imageCropUri: 'file:///broken-crop.jpg' },
+    ]);
+
+    await renderHistoryScreen();
+
+    const image = await screen.findByTestId('history-image:file:///broken-crop.jpg');
+    expect(screen.queryByTestId('history-gallery-fallback')).toBeNull();
+
+    await fireEvent(image, 'error', { error: 'decode failed' });
+
+    expect(screen.queryByTestId('history-image:file:///broken-crop.jpg')).toBeNull();
+    expect(screen.getByTestId('history-gallery-fallback')).toBeOnTheScreen();
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(String(warnSpy.mock.calls[0]?.[0])).toContain('file:///broken-crop.jpg');
+    expect(String(warnSpy.mock.calls[0]?.[0])).toContain('decode failed');
+
+    // A different URI still tries to load normally
+    await act(async () => {
+      useHistoryStore.setState({
+        records: [{ ...SAMPLE_RECORDS[0], imageCropUri: 'file:///valid-crop.jpg' }],
+        status: 'ready',
+      });
+    });
+
+    expect(screen.getByTestId('history-image:file:///valid-crop.jpg')).toBeOnTheScreen();
+    expect(screen.queryByTestId('history-gallery-fallback')).toBeNull();
   });
 });
