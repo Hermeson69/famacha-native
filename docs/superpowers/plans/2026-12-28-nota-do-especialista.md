@@ -29,7 +29,7 @@
 - Atualizar o comentário do componente, que hoje diz "Read-only".
 - Exportar `FamachaScale` em `src/features/history/index.ts`.
 
-- [ ] Implementar.
+- [x] Implementar.
 
 ## Tarefa 2: análise salva
 
@@ -41,12 +41,12 @@
 - `AnalysisDetailScreen`: a escala só de leitura no fim do cartão aparece só para o perfil comum, para não haver duas escalas na tela.
 - Falha ao salvar mantém a nota escolhida na tela, como já acontece com os outros campos. Nota trocada durante o salvamento não pode se perder.
 
-- [ ] Testes que falham (redefinir `useAppStore` para `comum` no `beforeEach`):
+- [x] Testes que falham (redefinir `useAppStore` para `comum` no `beforeEach`):
   - comum: há a escala de leitura, nenhum `radio`, e o patch não tem `vetScore`;
   - analista, pendente: 5 opções, nenhuma marcada; marcar 3 e salvar chama `update` com `{ animalId, species, vetScore: 3 }`, e depois o 3 segue marcado e o botão desabilita;
   - analista, nota 4: 4 marcado; trocar para 2 e salvar envia `vetScore: 2`;
   - analista, falha ao salvar: aviso de erro, nota escolhida continua marcada e o botão continua habilitado.
-- [ ] Implementar; os testes passam.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 3: análise nova
 
@@ -56,16 +56,16 @@
 - `add` recebe a nota escolhida para o analista e `null` para o comum. Marcar é opcional: "Salvar análise" não depende da nota.
 - Com várias fotos, cada foto começa sem nota.
 
-- [ ] Testes que falham (redefinir `useAppStore` para `comum` no `beforeEach`):
+- [x] Testes que falham (redefinir `useAppStore` para `comum` no `beforeEach`):
   - comum: nenhum `radio`, e `add` recebe `vetScore: null`;
   - analista: marcar 2 e salvar chama `add` com `vetScore: 2` e a `classification` intacta;
   - analista sem marcar: `add` com `vetScore: null`;
   - analista com duas fotos: a nota da primeira não passa para a segunda.
-- [ ] Implementar; os testes passam.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 4: README e conferência
 
-- [ ] `README.md`: nas linhas de `/result` e de `/history`, `/result/:id`, dizer que o perfil Analista pode marcar o nível FAMACHA (1 a 5). Só isso.
-- [ ] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos.
-- [ ] `npx jest src/features/history src/features/diagnosis --maxWorkers=2` passa.
-- [ ] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.
+- [x] `README.md`: nas linhas de `/result` e de `/history`, `/result/:id`, dizer que o perfil Analista pode marcar o nível FAMACHA (1 a 5). Só isso.
+- [x] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos.
+- [x] `npx jest src/features/history src/features/diagnosis --maxWorkers=2` passa.
+- [x] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.

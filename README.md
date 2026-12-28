@@ -89,8 +89,8 @@ src/
 | `/login` | Login ✅ (e-mail e senha com a `famacha-api`; "Entrar com IAGRO" pendente) |
 | `/` | Home ✅ (câmera e galeria) |
 | `/camera` | Câmera ✅ (permissão, flash e captura) |
-| `/result` | Prévia e análise ✅ (modelos ONNX no aparelho, numa página web oculta; internet só para baixar os modelos na primeira vez) |
+| `/result` | Prévia e análise ✅ (modelos ONNX no aparelho, numa página web oculta; internet só para baixar os modelos na primeira vez; perfil Analista pode marcar o nível FAMACHA de 1 a 5) |
 | `/profile` | Perfil ✅ (conta, tema, tipo de usuário e sobre; sincronização e notificações pendentes) |
-| `/history`, `/result/:id` | Histórico ✅ (análises gravadas no aparelho) |
+| `/history`, `/result/:id` | Histórico ✅ (análises gravadas no aparelho; perfil Analista pode marcar o nível FAMACHA de 1 a 5) |
 | `/management` | placeholder |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |
