@@ -24,8 +24,8 @@
 - Confianças como número de 0 a 100 com até 2 casas, truncadas e não arredondadas (0,99999 vira 99.99), sem sobra de ponto flutuante. Reaproveitar a lógica de `truncateDecimal` de `format.ts` (exportar uma função de lá, sem duplicar). Valor não finito vira `null`.
 - `detection` nulo: célula `null`. `vetScore` nulo: célula `null` e "Validado" `Não`; com nota: número e `Sim`.
 
-- [ ] Testes que falham: cabeçalho; linha completa com números como `number`; `detection` e `vetScore` nulos; truncamento; bytes do `.xlsx` começam com `PK`.
-- [ ] Implementar; os testes passam.
+- [x] Testes que falham: cabeçalho; linha completa com números como `number`; `detection` e `vetScore` nulos; truncamento; bytes do `.xlsx` começam com `PK`.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 2: arquivo ZIP
 
@@ -40,8 +40,8 @@
 - `onProgress` recebe um inteiro de 0 a 100 e só é chamado quando o inteiro muda (o `createZip` avisa a cada 64 KB).
 - `jest/fakeFileSystem.js`: guardar `Uint8Array` sem converter em texto e acrescentar `bytes()` e `size`. O comportamento atual com texto não muda; `historyRepo.test.ts` continua passando.
 
-- [ ] Testes que falham (com `share` simulado e o fake de arquivos): caminhos das entradas e bytes de cada foto corretos para dois registros; imagem nula e imagem ausente; nome com a data local; exportação anterior apagada; `too-large` sem ler nenhuma foto; `unsupported`, `cancelled` e `error`; progresso sem valores repetidos e terminando em 100.
-- [ ] Implementar; os testes passam.
+- [x] Testes que falham (com `share` simulado e o fake de arquivos): caminhos das entradas e bytes de cada foto corretos para dois registros; imagem nula e imagem ausente; nome com a data local; exportação anterior apagada; `too-large` sem ler nenhuma foto; `unsupported`, `cancelled` e `error`; progresso sem valores repetidos e terminando em 100.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 3: tela de histórico
 
@@ -63,7 +63,7 @@
 - Ícones do `@solar-icons/react-native/linear`, como os demais; confira se o nome existe em `node_modules/@solar-icons/react-native/dist/icons/linear`.
 - Se a tela passar de umas 250 linhas, mover o estado de seleção e exportação para hooks em `screens/HistoryScreen/`.
 
-- [ ] Testes que falham (`exportHistory` simulado; redefinir `useAppStore` para `comum` no `beforeEach`; envolver em `ToastProvider`):
+- [x] Testes que falham (`exportHistory` simulado; redefinir `useAppStore` para `comum` no `beforeEach`; envolver em `ToastProvider`):
   - comum: nenhuma das ações aparece e o toque longo não seleciona;
   - analista: exporta só os registros da busca ativa; lista vazia desabilita as duas ações;
   - seleção pelo botão e por toque longo, contador, desmarcar, cancelar, e exportar só os marcados;
@@ -71,11 +71,11 @@
   - toque duplo chama `exportHistory` uma vez;
   - falha mostra o aviso e mantém a seleção; sucesso sai da seleção;
   - perfil trocado para comum durante a seleção descarta a seleção.
-- [ ] Implementar; os testes passam.
+- [x] Implementar; os testes passam.
 
 ## Tarefa 4: README e conferência
 
-- [ ] `README.md`: na linha de `/history`, dizer que o perfil Analista exporta as análises em ZIP (planilha e imagens). Só isso.
-- [ ] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos.
-- [ ] `npx jest src/features/history src/features/diagnosis --maxWorkers=2` passa.
-- [ ] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.
+- [x] `README.md`: na linha de `/history`, dizer que o perfil Analista exporta as análises em ZIP (planilha e imagens). Só isso.
+- [x] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos.
+- [x] `npx jest src/features/history src/features/diagnosis --maxWorkers=2` passa.
+- [x] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.
