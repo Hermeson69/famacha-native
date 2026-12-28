@@ -2,10 +2,28 @@ import type { FamachaRecommendation, Species } from './types';
 
 // Local mirror of the SDK's `formatPercent`: importing `tempest-react-native-sdk/utils`
 // eagerly loads `ids.js` -> `expo-crypto`, which is not installed in this app.
-function truncateDecimal(value: number, digits: number): number {
+function shiftAndTruncate(
+  value: number,
+  shift: number,
+  resultExponent: number
+): number {
   const [mantissa, exponent = '0'] = String(value).split('e');
-  const scaled = Math.trunc(Number(`${mantissa}e${Number(exponent) + digits}`));
-  return Number(`${scaled}e${-digits}`) + 0;
+  const scaled = Math.trunc(Number(`${mantissa}e${Number(exponent) + shift}`));
+  return Number(`${scaled}e${resultExponent}`) + 0;
+}
+
+function truncateDecimal(value: number, digits: number): number {
+  return shiftAndTruncate(value, digits, -digits);
+}
+
+/**
+ * Converts a 0..1 confidence value to a 0..100 number truncated to `decimals`
+ * decimal places without floating-point leftovers, or `null` if non-finite.
+ */
+export function confidencePercent(value: number, decimals = 2): number | null {
+  if (!Number.isFinite(value)) return null;
+  const clamped = Math.min(1, Math.max(0, value));
+  return shiftAndTruncate(clamped, decimals + 2, -decimals);
 }
 
 /**
