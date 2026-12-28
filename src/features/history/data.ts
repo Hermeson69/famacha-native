@@ -12,6 +12,20 @@ export const HISTORY_TEXTS = {
   emptyNoMatch: 'Tente outro filtro ou termo de busca.',
   errorTitle: 'Não foi possível abrir o histórico',
   errorRetryLabel: 'Tentar novamente',
+  selectAnalysesLabel: 'Selecionar análises',
+  exportHistoryLabel: 'Exportar histórico',
+  cancelSelectionLabel: 'Cancelar seleção',
+  exportSelectedLabel: 'Exportar selecionadas',
+  selectionCount: (count: number) => {
+    if (count === 0) return 'Nenhuma selecionada';
+    if (count === 1) return '1 selecionada';
+    return `${count} selecionadas`;
+  },
+  exportProgressLabel: 'Preparando exportação…',
+  exportErrorTooLarge:
+    'São fotos demais para um arquivo só. Filtre ou selecione menos análises.',
+  exportErrorUnsupported: 'Este aparelho não permite compartilhar o arquivo.',
+  exportErrorFailed: 'Não foi possível exportar as análises. Tente novamente.',
   filterSheet: {
     title: 'Filtrar Histórico',
     resetLabel: 'Redefinir',

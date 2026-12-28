@@ -1,5 +1,6 @@
 import { CalendarIcon } from '@solar-icons/react-native/linear/calendar';
 import { ChartIcon } from '@solar-icons/react-native/linear/chart';
+import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
 import { GalleryIcon } from '@solar-icons/react-native/linear/gallery';
 import { Image } from 'expo-image';
 import { Pressable, View } from 'react-native';
@@ -20,22 +21,46 @@ import { createStyles } from './styles.module';
 type RecordCardProps = {
   record: AnalysisRecord;
   onPress: () => void;
+  onLongPress?: () => void;
+  selected?: boolean;
+  disabled?: boolean;
 };
 
 /**
  * Summary card for a single analysis record in the history list.
  */
-export function RecordCard({ record, onPress }: RecordCardProps) {
+export function RecordCard({
+  record,
+  onPress,
+  onLongPress,
+  selected,
+  disabled = false,
+}: RecordCardProps) {
   const theme = useTheme();
   const styles = useStyles(createStyles);
   const isVermifugar = record.classification.recommendation === 'vermifugar';
   const recommendation = recommendationLabel(record.classification.recommendation);
+  const selectable = selected !== undefined;
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={selectable ? 'checkbox' : 'button'}
+      accessibilityState={
+        selectable
+          ? { checked: selected, ...(disabled ? { disabled: true } : {}) }
+          : disabled
+            ? { disabled: true }
+            : undefined
+      }
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
+      onLongPress={onLongPress}
+      style={({ pressed }) => [
+        styles.card,
+        selected && styles.cardSelected,
+        pressed && !disabled && styles.cardPressed,
+        disabled && styles.cardDisabled,
+      ]}>
       <View style={styles.thumb}>
         {record.imageCropUri ? (
           <Image
@@ -94,6 +119,16 @@ export function RecordCard({ record, onPress }: RecordCardProps) {
           </ThemedText>
         </View>
       </View>
+
+      {selectable ? (
+        <View style={styles.selectionIndicator}>
+          {selected ? (
+            <CheckCircleIcon size={22} color={theme.colors.accent} />
+          ) : (
+            <View style={styles.selectionUnchecked} />
+          )}
+        </View>
+      ) : null}
     </Pressable>
   );
 }
