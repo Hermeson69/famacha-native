@@ -376,4 +376,70 @@ describe('HistoryRepo', () => {
     await HistoryRepo.remove('no-photos');
     expect(await HistoryRepo.getById('no-photos')).toBeNull();
   });
+
+  it('returns null for missing photos in list, getById, and update without altering stored filenames, and warns once per file', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const orig = new fakeFs.File('file:///cache/orig.jpg');
+    const crop = new fakeFs.File('file:///cache/crop.jpg');
+    orig.writeSync('orig-bytes');
+    crop.writeSync('crop-bytes');
+
+    const { HistoryRepo } = loadStorage();
+    const { getDatabase } = loadDatabase();
+    const saved = await HistoryRepo.save(
+      makeNewRecord({ id: 'missing-photo-rec', imageOriginalUri: orig.uri, imageCropUri: crop.uri })
+    );
+
+    expect(saved.imageOriginalUri).toBe('file:///documents/analyses/missing-photo-rec-original.jpg');
+    expect(saved.imageCropUri).toBe('file:///documents/analyses/missing-photo-rec-crop.jpg');
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    // Delete only the crop file first
+    new fakeFs.File(saved.imageCropUri!).delete();
+
+    const listed = await HistoryRepo.list();
+    expect(listed).toHaveLength(1);
+    expect(listed[0].imageOriginalUri).toBe(saved.imageOriginalUri);
+    expect(listed[0].imageCropUri).toBeNull();
+
+    const found = await HistoryRepo.getById('missing-photo-rec');
+    expect(found?.imageOriginalUri).toBe(saved.imageOriginalUri);
+    expect(found?.imageCropUri).toBeNull();
+
+    const updated = await HistoryRepo.update('missing-photo-rec', { notes: 'atualizada' });
+    expect(updated?.imageOriginalUri).toBe(saved.imageOriginalUri);
+    expect(updated?.imageCropUri).toBeNull();
+
+    // Warning emitted once for the missing crop file, containing its searched path
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(String(warnSpy.mock.calls[0]?.[0])).toContain(saved.imageCropUri!);
+
+    // Delete original as well and read again
+    new fakeFs.File(saved.imageOriginalUri!).delete();
+    const foundBothMissing = await HistoryRepo.getById('missing-photo-rec');
+    expect(foundBothMissing?.imageOriginalUri).toBeNull();
+    expect(foundBothMissing?.imageCropUri).toBeNull();
+
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+    expect(String(warnSpy.mock.calls[1]?.[0])).toContain(saved.imageOriginalUri!);
+
+    // Stored filenames in SQLite remain unchanged
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<{ payload: string }>(
+      'SELECT payload FROM analyses WHERE id = ?',
+      ['missing-photo-rec']
+    );
+    const stored = JSON.parse(row!.payload) as {
+      imageOriginalFile: string | null;
+      imageCropFile: string | null;
+    };
+    expect(stored.imageOriginalFile).toBe('missing-photo-rec-original.jpg');
+    expect(stored.imageCropFile).toBe('missing-photo-rec-crop.jpg');
+
+    // Recreating the file makes the URI appear again
+    new fakeFs.File(saved.imageCropUri!).writeSync('restored-crop');
+    const restored = await HistoryRepo.getById('missing-photo-rec');
+    expect(restored?.imageOriginalUri).toBeNull();
+    expect(restored?.imageCropUri).toBe(saved.imageCropUri);
+  });
 });

@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 const PHOTOS_DIR_NAME = 'analyses';
+const warnedMissingUris = new Set<string>();
 
 function photosDirectory(): Directory {
   return new Directory(Paths.document, PHOTOS_DIR_NAME);
@@ -25,10 +26,21 @@ export async function importPhoto(sourceUri: string, name: string): Promise<stri
 }
 
 /**
- * Resolves the current absolute URI for a stored analysis photo file name.
+ * Resolves the current absolute URI for a stored analysis photo if the file exists,
+ * returning null otherwise and warning once per missing path in development.
  */
-export function photoUri(fileName: string): string {
-  return new File(photosDirectory(), fileName).uri;
+export function existingPhotoUri(fileName: string): string | null {
+  const file = new File(photosDirectory(), fileName);
+  if (file.exists) {
+    return file.uri;
+  }
+
+  if (__DEV__ && !warnedMissingUris.has(file.uri)) {
+    warnedMissingUris.add(file.uri);
+    console.warn(`Analysis photo file not found at "${file.uri}"`);
+  }
+
+  return null;
 }
 
 /**

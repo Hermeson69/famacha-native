@@ -5,7 +5,7 @@ import type {
   VetScore,
 } from '../types';
 import { getDatabase } from './database';
-import { deletePhoto, importPhoto, photoUri } from './photos';
+import { deletePhoto, existingPhotoUri, importPhoto } from './photos';
 
 type AnalysisRow = {
   id: string;
@@ -86,8 +86,8 @@ function toRecord(payload: StoredPayload): AnalysisRecord {
   const { imageOriginalFile, imageCropFile, ...rest } = payload;
   return {
     ...rest,
-    imageOriginalUri: imageOriginalFile ? photoUri(imageOriginalFile) : null,
-    imageCropUri: imageCropFile ? photoUri(imageCropFile) : null,
+    imageOriginalUri: imageOriginalFile ? existingPhotoUri(imageOriginalFile) : null,
+    imageCropUri: imageCropFile ? existingPhotoUri(imageCropFile) : null,
   };
 }
 

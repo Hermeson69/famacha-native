@@ -2,7 +2,6 @@ import { CalendarIcon } from '@solar-icons/react-native/linear/calendar';
 import { ChartIcon } from '@solar-icons/react-native/linear/chart';
 import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
 import { GalleryIcon } from '@solar-icons/react-native/linear/gallery';
-import { Image } from 'expo-image';
 import { Pressable, View } from 'react-native';
 import { useStyles, useTheme } from 'tempest-react-native-sdk';
 import { ThemedText } from 'tempest-react-native-sdk/ui';
@@ -15,6 +14,7 @@ import {
   speciesLabel,
 } from '../../format';
 import type { AnalysisRecord } from '../../types';
+import { AnalysisPhoto } from '../AnalysisPhoto';
 import { SpeciesIcon } from '../SpeciesIcon';
 import { createStyles } from './styles.module';
 
@@ -62,15 +62,11 @@ export function RecordCard({
         disabled && styles.cardDisabled,
       ]}>
       <View style={styles.thumb}>
-        {record.imageCropUri ? (
-          <Image
-            source={{ uri: record.imageCropUri }}
-            style={styles.thumbImage}
-            contentFit="cover"
-          />
-        ) : (
-          <GalleryIcon size={24} color={theme.colors.textMuted} />
-        )}
+        <AnalysisPhoto
+          uri={record.imageCropUri}
+          style={styles.thumbImage}
+          fallback={<GalleryIcon size={24} color={theme.colors.textMuted} />}
+        />
       </View>
 
       <View style={styles.body}>

@@ -32,11 +32,20 @@ jest.mock('expo-router', () => ({
 jest.mock('expo-image', () => {
   const ReactActual = jest.requireActual<typeof import('react')>('react');
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
+  const HostView = RNView as unknown as React.ComponentType<{
+    testID: string;
+    onError?: (event: { error: string }) => void;
+  }>;
 
   return {
-    Image: (props: { source?: { uri?: string }; contentFit?: string }) =>
-      ReactActual.createElement(RNView, {
+    Image: (props: {
+      source?: { uri?: string };
+      contentFit?: string;
+      onError?: (event: { error: string }) => void;
+    }) =>
+      ReactActual.createElement(HostView, {
         testID: `detail-image:${props.source?.uri ?? ''}`,
+        onError: props.onError,
       }),
   };
 });
@@ -492,5 +501,38 @@ describe('AnalysisDetailScreen', () => {
     expect(screen.getByRole('radio', { name: 'FAMACHA 5' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'FAMACHA 3' })).not.toBeChecked();
     expect(screen.getByRole('button', { name: 'Salvar alterações' })).not.toBeDisabled();
+  });
+
+  it('shows Imagem indisponível and warns in __DEV__ when the image fails to load', async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await renderDetailScreen();
+
+    const image = await screen.findByTestId('detail-image:file:///original.jpg');
+    await fireEvent(image, 'error', { error: 'corrupted file' });
+
+    expect(screen.queryByTestId('detail-image:file:///original.jpg')).toBeNull();
+    expect(screen.getByText('Imagem indisponível')).toBeOnTheScreen();
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(String(warnSpy.mock.calls[0]?.[0])).toContain('file:///original.jpg');
+    expect(String(warnSpy.mock.calls[0]?.[0])).toContain('corrupted file');
+  });
+
+  it('keeps Original image loading normally when Recorte fails to load', async () => {
+    await renderDetailScreen();
+
+    expect(await screen.findByTestId('detail-image:file:///original.jpg')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Recorte' }));
+    const cropImage = screen.getByTestId('detail-image:file:///crop.jpg');
+    await fireEvent(cropImage, 'error', { error: 'unreadable crop' });
+
+    expect(screen.queryByTestId('detail-image:file:///crop.jpg')).toBeNull();
+    expect(screen.getByText('Imagem indisponível')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Original' }));
+    expect(screen.queryByText('Imagem indisponível')).toBeNull();
+    expect(screen.getByTestId('detail-image:file:///original.jpg')).toBeOnTheScreen();
   });
 });
