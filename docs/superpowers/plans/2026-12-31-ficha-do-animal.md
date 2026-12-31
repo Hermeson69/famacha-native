@@ -45,14 +45,14 @@ Diferenças do PWA:
 - `verminoseOfAnalysis(analysisId, events): VerminoseEventRecord | null` acha pelo `localAnalysisId` ou pelo `analysisId`.
 - Seletores que apontam para rebanho, propriedade ou medicamento ausente do aparelho usam `withMissingOption`, como nos cadastros.
 
-- [ ] **Teste primeiro.** Casos: portar `eventDrafts.test.ts` e o que couber de `misc.test.ts` do PWA; mais:
+- [x] **Teste primeiro.** Casos: portar `eventDrafts.test.ts` e o que couber de `misc.test.ts` do PWA; mais:
   - peso `45,5` → `45.5`; `0`, `-1`, `abc` e vazio dão erro; data de amanhã dá "A data não pode ser no futuro"; doença com 121 e observação com 1001 caracteres dão erro;
   - verminose sem grau e sem OPG dá erro em `opgExam`; OPG `0` sozinho é válido; `1,5` não é;
   - verminose vinda de análise: `eventType: 'FAMACHAPP'`, `analysisId: null`, `localAnalysisId` igual ao da análise, grau = `vetScore`, senão `classification.famachaScore`, senão vazio;
   - trocar uma vacinação de rebanho para individual grava o `animalId` da ficha e zera `herdId` e `propertyId`;
   - `vaccinesCovering` inclui as do rebanho e da propriedade do animal e exclui as de outros;
   - "Peso atual" vazio mostra a última pesagem; com valor próprio, mostra o próprio.
-- [ ] Implementar. Rodar `npx jest src/features/management/rules --maxWorkers=2`: tudo passa.
+- [x] Implementar. Rodar `npx jest src/features/management/rules --maxWorkers=2`: tudo passa.
 
 ### Tarefa 2: ligação da análise com o animal
 
@@ -82,8 +82,8 @@ export function animalLinkView(input: {
   `linkedIdFor`: brinco vazio → `null`; `choice` com a mesma chave → o `animalId` dela; senão, um único animal com o brinco → ele; nenhum ou vários → `null`.
 - A exclusão do animal desliga as análises ligadas (`linkedAnimalId: null`) e não as apaga. `AnimalRemovalImpact` ganha `analyses`; a frase da confirmação é a do PWA (`useAnimalRemoval.ts`). `removeRecord` espera `useHistoryStore.getState().load()` e lê as análises da loja nesse momento; a confirmação usa as já carregadas.
 
-- [ ] **Teste primeiro:** brinco `ab-12 ` acha `AB-12`; dois animais com o mesmo brinco → `unlinked` com os dois e nenhum id; escolha `null` para o brinco atual não religa sozinha; escolha feita para outro brinco é ignorada; id que não está no aparelho → `linked-elsewhere`; espécie diferente é informada; análise antiga sem o campo abre; `update` sem o campo preserva a ligação; excluir o animal mantém a análise e a desliga.
-- [ ] Implementar. Rodar `npx jest src/features/management src/features/history --maxWorkers=2`.
+- [x] **Teste primeiro:** brinco `ab-12 ` acha `AB-12`; dois animais com o mesmo brinco → `unlinked` com os dois e nenhum id; escolha `null` para o brinco atual não religa sozinha; escolha feita para outro brinco é ignorada; id que não está no aparelho → `linked-elsewhere`; espécie diferente é informada; análise antiga sem o campo abre; `update` sem o campo preserva a ligação; excluir o animal mantém a análise e a desliga.
+- [x] Implementar. Rodar `npx jest src/features/management src/features/history --maxWorkers=2`.
 
 ### Tarefa 3: formulários dos eventos
 
