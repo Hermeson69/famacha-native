@@ -34,6 +34,7 @@ import type { Photo } from '../../photoHandoff';
 import {
   AnalysisError,
   analyzePhoto,
+  discardTemporaryImage,
   type PhotoAnalysis,
   type VisionEngine,
 } from '../../vision';
@@ -104,6 +105,7 @@ export function PhotoStep({
     analyzePhoto(photo.uri, run).then(
       (analysis) => {
         if (active) setResult({ state: 'done', analysis, createdAt: Date.now() });
+        else discardTemporaryImage(analysis.imageCropUri);
       },
       (error: unknown) => {
         if (!active) return;
@@ -119,6 +121,14 @@ export function PhotoStep({
       active = false;
     };
   }, [isReady, photo.uri, run]);
+
+  const cropUri = result.state === 'done' ? result.analysis.imageCropUri : null;
+  useEffect(() => {
+    if (!cropUri) return;
+    return () => {
+      if (!savingRef.current) discardTemporaryImage(cropUri);
+    };
+  }, [cropUri]);
 
   const outcome: Outcome =
     result.state === 'running' && status.state === 'failed'

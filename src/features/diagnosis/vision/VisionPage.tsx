@@ -3,7 +3,8 @@
 import type { DOMProps } from 'expo/dom';
 import { useEffect, useRef, useState } from 'react';
 
-import { classify, detect, loadModels, type PageModels, type ReadChunk } from './pageRuntime';
+import type { ModelSessions } from './modelSessions';
+import { classify, detect, loadModels, type Model, type ReadChunk } from './pageRuntime';
 import type { EngineJob, EngineReply } from './types';
 
 type VisionPageProps = {
@@ -24,7 +25,7 @@ function messageOf(error: unknown): string {
  * runtime, but its web view runs WebAssembly.
  */
 export default function VisionPage({ job, readChunk, onReady, onFailed, onReply }: VisionPageProps) {
-  const [models, setModels] = useState<PageModels | null>(null);
+  const [models, setModels] = useState<ModelSessions<Model> | null>(null);
   const started = useRef(false);
   const lastJob = useRef(0);
 
