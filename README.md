@@ -93,5 +93,5 @@ src/
 | `/result` | Prévia e análise ✅ (modelos ONNX no aparelho, numa página web oculta; internet só para baixar os modelos na primeira vez; perfil Analista pode marcar o nível FAMACHA de 1 a 5) |
 | `/profile` | Perfil ✅ (conta, tema, tipo de usuário e sobre; sincronização e notificações pendentes) |
 | `/history`, `/result/:id` | Histórico ✅ (análises gravadas no aparelho; perfil Analista pode marcar o nível FAMACHA de 1 a 5 e exportar as análises em ZIP com planilha e imagens) |
-| `/management` | Base offline e sincronização dos dez recursos da Gestão implementadas; tela provisória com resumo do que foi baixado enquanto os cadastros chegam na próxima atualização |
+| `/management` | Gestão ✅ (listagem, busca, filtros, criação, edição e exclusão offline-first de animais, lotes, rebanhos, propriedades e medicamentos; ficha do animal pendente) |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |
