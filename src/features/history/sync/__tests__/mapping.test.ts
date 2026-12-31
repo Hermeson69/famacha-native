@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
 import type { AnalysisRecord } from '../../types';
-import { analysisFromSchema, analysisToSchema } from '../mapping';
+import { analysisFromSchema, analysisToSchema, measuredAtOf } from '../mapping';
 import type { AnalysisResponse } from '../wire';
 
 describe('history sync mapping', () => {
@@ -216,5 +216,65 @@ describe('history sync mapping', () => {
     expect(
       analysisFromSchema({ ...baseRow, species: 'bovino' })
     ).toBeNull();
+  });
+
+  it('uses valid metrics.report.measured_at as createdAt and ignores absent, text, 0, negative, or future values', () => {
+    const serverCreatedIso = '2026-10-05T12:00:00.000Z';
+    const serverCreatedMs = Date.parse(serverCreatedIso);
+    const validMeasuredAt = serverCreatedMs - 3_600_000;
+
+    const baseRow: AnalysisResponse = {
+      id: 'ana-measured',
+      user_id: 'u1',
+      animal_id: 'OV-1',
+      linked_animal_id: null,
+      species: 'ovino',
+      vet_score: null,
+      notes: '',
+      recommendation: 'vermifugar',
+      confidence: 0.9,
+      detection: null,
+      classification: {
+        recommendation: 'vermifugar',
+        raw_class: 'deworm',
+        confidence: 0.9,
+        famacha_score: 4,
+      },
+      image_original_key: null,
+      image_crop_key: null,
+      metrics: null,
+      created_at: serverCreatedIso,
+      updated_at: serverCreatedIso,
+      is_deleted: false,
+    };
+
+    expect(measuredAtOf({ report: { measured_at: validMeasuredAt } })).toBe(validMeasuredAt);
+    expect(measuredAtOf(null)).toBeNull();
+    expect(measuredAtOf({})).toBeNull();
+    expect(measuredAtOf({ report: { measured_at: String(validMeasuredAt) } })).toBeNull();
+    expect(measuredAtOf({ report: { measured_at: 0 } })).toBeNull();
+    expect(measuredAtOf({ report: { measured_at: -1000 } })).toBeNull();
+    expect(measuredAtOf({ report: { measured_at: 1_577_836_800_000 } })).toBeNull();
+    expect(measuredAtOf({ report: { measured_at: Number.NaN } })).toBeNull();
+
+    expect(
+      analysisFromSchema({
+        ...baseRow,
+        metrics: { report: { measured_at: validMeasuredAt } },
+      })?.createdAt
+    ).toBe(validMeasuredAt);
+
+    const invalidCases: unknown[] = [
+      null,
+      { report: {} },
+      { report: { measured_at: String(validMeasuredAt) } },
+      { report: { measured_at: 0 } },
+      { report: { measured_at: -500 } },
+      { report: { measured_at: serverCreatedMs + 24 * 60 * 60 * 1000 + 1 } },
+    ];
+
+    for (const metrics of invalidCases) {
+      expect(analysisFromSchema({ ...baseRow, metrics })?.createdAt).toBe(serverCreatedMs);
+    }
   });
 });

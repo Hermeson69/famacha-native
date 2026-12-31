@@ -9,6 +9,34 @@ import type {
 } from '../types';
 import type { AnalysisDetectionSchema, AnalysisResponse, AnalysisUpsert } from './wire';
 
+const MIN_MEASURED_AT_MS = 1_577_836_800_000;
+const MAX_MEASURED_DRIFT_MS = 24 * 60 * 60 * 1000;
+
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** Extracts a valid `metrics.report.measured_at` timestamp (ms since 2020-01-01). */
+export function measuredAtOf(metrics: unknown): number | null {
+  if (!isRecordObject(metrics)) return null;
+  if (!isRecordObject(metrics.report)) return null;
+  const raw = metrics.report.measured_at;
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= MIN_MEASURED_AT_MS) {
+    return null;
+  }
+  return raw;
+}
+
+/** Returns `measured_at` when valid and within 24h ahead of `ceilingMs`, otherwise `null`. */
+export function resolveMeasuredCreatedAt(
+  metrics: unknown,
+  ceilingMs: number
+): number | null {
+  const measured = measuredAtOf(metrics);
+  if (measured === null) return null;
+  return measured <= ceilingMs + MAX_MEASURED_DRIFT_MS ? measured : null;
+}
+
 function parseServerTimestamp(value: string, field: string): number {
   const parsed = Date.parse(value);
   if (!Number.isFinite(parsed)) {
@@ -125,9 +153,13 @@ export function analysisFromSchema(schema: AnalysisResponse): AnalysisRecord | n
     typeof rawClassification?.raw_class === 'string' ? rawClassification.raw_class : '';
   const famachaScore = scoreOrNull(rawClassification?.famacha_score);
 
+  const serverCreatedAt = parseServerTimestamp(schema.created_at, 'created_at');
+  const createdAt =
+    resolveMeasuredCreatedAt(schema.metrics, serverCreatedAt) ?? serverCreatedAt;
+
   return {
     id: schema.id,
-    createdAt: parseServerTimestamp(schema.created_at, 'created_at'),
+    createdAt,
     updatedAt: parseServerTimestamp(schema.updated_at, 'updated_at'),
     imageOriginalUri: null,
     imageCropUri: null,
