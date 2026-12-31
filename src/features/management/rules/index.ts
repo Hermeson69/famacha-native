@@ -23,6 +23,32 @@ export {
   propertyDependents,
 } from './dependents';
 export {
+  decimalOf,
+  DESCRIPTION_MAX_LENGTH,
+  descriptionError,
+  eventDateError,
+  gradeError,
+  weightError,
+} from './eventForms';
+export {
+  MEASURE_PERIOD_LABELS,
+  MOVEMENT_REASON_LABELS,
+  VACCINE_TARGET_LABELS,
+  WEIGHT_EVENT_TYPE_LABELS,
+} from './eventLabels';
+export {
+  clinicalRow,
+  type EventRow,
+  formatKg,
+  movementRow,
+  vaccineRow,
+  type VaccineRowContext,
+  vaccineScope,
+  verminoseRow,
+  verminoseSummary,
+  weightRow,
+} from './eventRows';
+export {
   activeFilterCount,
   type AnimalFilters,
   type BatchFilters,
@@ -50,6 +76,16 @@ export {
   PROPERTY_TEXT_MAX_LENGTH,
   todayIso,
 } from './forms';
+export {
+  type ClinicalDraft,
+  clinicalDraftOf,
+  clinicalFromDraft,
+  type MovementDraft,
+  movementDraftOf,
+  movementFromDraft,
+  validateClinical,
+  validateMovement,
+} from './healthDrafts';
 export { type HerdDraft, herdDraftOf, herdFromDraft, validateNamed } from './herdDraft';
 export {
   CATEGORY_LABELS,
@@ -77,12 +113,24 @@ export {
   validateMedicine,
 } from './medicineDraft';
 export {
+  animalAfterMovement,
+  MOVEMENT_STATUS,
+  movementStatusLabel,
+} from './movementStatus';
+export {
   animalLabel,
   animalSpeciesName,
   joinParts,
   nameOf,
   normalizeEarring,
 } from './names';
+export {
+  animalOrigin,
+  type OverviewData,
+  type OverviewItem,
+  overviewItems,
+  visibleItems,
+} from './overview';
 export {
   changeGroup,
   changeIdentity,
@@ -98,3 +146,29 @@ export {
   validateProperty,
 } from './propertyDraft';
 export { syncErrorLabel, UNKNOWN_SYNC_ERROR_MESSAGE } from './syncErrors';
+export {
+  medicineOptions,
+  type VaccineDraft,
+  vaccineDraftOf,
+  vaccineFromDraft,
+  vaccinesCovering,
+  validateVaccine,
+} from './vaccineDraft';
+export {
+  analysisScore,
+  emptyVerminoseDraft,
+  validateVerminose,
+  type VerminoseDraft,
+  verminoseDraftFromAnalysis,
+  verminoseDraftOf,
+  verminoseFromDraft,
+  verminoseOfAnalysis,
+} from './verminoseDraft';
+export { byDateDesc, latestWeighing, weighingNote } from './weighing';
+export {
+  validateWeight,
+  type WeightDraft,
+  weightDraftOf,
+  type WeightField,
+  weightFromDraft,
+} from './weightDraft';
