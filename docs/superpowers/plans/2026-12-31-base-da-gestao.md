@@ -71,8 +71,8 @@ export function createRecordRepo<T extends SyncedRecord>(resource: ResourceName)
 - Linha com JSON inválido, sem `id` texto ou sem `updatedAt` numérico é ignorada, com aviso em `__DEV__`.
 - `recordRepo.web.ts`: mesma interface em memória, como `historyRepo.web.ts`.
 
-- [ ] Testes que falham (com `jest/fakeSqlite`): banco novo cria as duas tabelas; banco na versão 2 com análises vai para a 3 sem perder nenhuma; recursos com o mesmo `id` não se misturam; ordem de `list`; `saveIf` e `removeIf` com valor certo, valor velho e ausente; `clear` só do próprio recurso; linha corrompida ignorada.
-- [ ] Implementar; `npx jest src/features/management src/features/history --maxWorkers=2` passa.
+- [x] Testes que falham (com `jest/fakeSqlite`): banco novo cria as duas tabelas; banco na versão 2 com análises vai para a 3 sem perder nenhuma; recursos com o mesmo `id` não se misturam; ordem de `list`; `saveIf` e `removeIf` com valor certo, valor velho e ausente; `clear` só do próprio recurso; linha corrompida ignorada.
+- [x] Implementar; `npx jest src/features/management src/features/history --maxWorkers=2` passa.
 
 ## Tarefa 2: API e conversões
 
@@ -92,8 +92,8 @@ export type ResourceApi<TUpsert, TResponse> = {
 - Data do servidor (`created_at`, `updated_at`) que não puder ser lida lança erro, em vez de gravar `NaN`.
 - `catalogs.ts`: `GET /api/species` e `GET /api/races`, com cópia no AsyncStorage (`famachapp.management.species` e `.races`). Sem cópia válida, espécies usam as duas fixas de `core/constants/animals.ts` do PWA, com os mesmos ids; raças ficam vazias. Resposta de espécies vazia não substitui a cópia.
 
-- [ ] Testes que falham: ida e volta de cada um dos dez recursos com todos os campos; campos vazios como `null`; vacina com alvo sobrando; peso `"45.5"`; `localAnalysisId` fora do envio; data inválida; caminho, método e parâmetros de `upsert`, `remove` e `changes`; catálogo salvo corrompido.
-- [ ] Implementar; `npx jest src/features/management --maxWorkers=2` passa.
+- [x] Testes que falham: ida e volta de cada um dos dez recursos com todos os campos; campos vazios como `null`; vacina com alvo sobrando; peso `"45.5"`; `localAnalysisId` fora do envio; data inválida; caminho, método e parâmetros de `upsert`, `remove` e `changes`; catálogo salvo corrompido.
+- [x] Implementar; `npx jest src/features/management --maxWorkers=2` passa.
 
 ## Tarefa 3: sincronização
 
@@ -137,7 +137,7 @@ export function ensureOwner(accountId: string): Promise<void>;
 - **Troca de conta:** o coordenador tem um contador de geração. Cada `flushAll` guarda o seu; `isCurrent` compara com o atual. `clearManagementData` aumenta o contador, limpa filas e marcas-d'água, apaga os dez recursos, os catálogos e o dono. Rodada velha não grava, não apaga e não começa outro recurso. `isCurrent` é conferido logo antes de cada escrita. Um `flushAll` novo espera o anterior terminar antes de começar.
 - `ensureOwner`: a conta dona fica em `famachapp.management.owner`. Dono diferente ou ausente: `clearManagementData` e grava o novo. Mesmo dono: não mexe em nada.
 
-- [ ] Testes que falham, com API simulada:
+- [x] Testes que falham, com API simulada:
   - criar, editar e excluir enviam `PUT`, `PUT` e `DELETE`; duas edições sem rede viram um envio só, com a última versão;
   - edição durante o envio: continua `pending`, e a rodada seguinte envia a versão nova;
   - `422` com campo: `failed`, motivo guardado, fila vazia, demais registros enviados; nova edição volta para a fila;
@@ -148,7 +148,7 @@ export function ensureOwner(accountId: string): Promise<void>;
   - `flushAll` na ordem certa, e falha em `herds` não impede `vaccines`;
   - `clearManagementData` no meio de uma página: nenhuma linha dessa rodada aparece depois, e nenhum recurso seguinte é chamado;
   - `ensureOwner` com a mesma conta, com outra e sem dono.
-- [ ] Implementar; `npx jest src/features/management --maxWorkers=2` passa.
+- [x] Implementar; `npx jest src/features/management --maxWorkers=2` passa.
 
 ## Tarefa 4: stores e disparo da sincronização
 
@@ -162,8 +162,8 @@ export function ensureOwner(accountId: string): Promise<void>;
 - `session.ts`: `startManagementSession(accountId)` faz, em ordem, `ensureOwner`, carregar os stores, `requeueAllPending`, atualizar catálogos (sem esperar) e `flush('boot')`. `endManagementSession()` chama `clearManagementData` e zera os stores.
 - `ManagementSync` não desenha nada. Com sessão lida, `isAuthenticated`, `user` e `isApiConfigured`: `startManagementSession(user.id)`, uma vez por conta. Sincroniza quando a rede volta (`useOnline` do SDK) e quando o app volta ao primeiro plano com mais de 5 minutos desde a última tentativa (`useIsAppActive`). Sem conta, não faz nenhuma chamada. Sessão expirada não apaga dados: a mesma conta, ao voltar, encontra o que faltava enviar.
 
-- [ ] Testes que falham: gravação otimista e pedido de sincronização; `updatedAt` sempre cresce; ordem na exclusão; propriedade padrão; pedido durante rodada gera exatamente mais uma; rodada pulada; sem conta não chama a API; troca de conta apaga antes de enviar; volta da rede; primeiro plano antes e depois de 5 minutos.
-- [ ] Implementar; `npx jest src/features/management --maxWorkers=2` passa.
+- [x] Testes que falham: gravação otimista e pedido de sincronização; `updatedAt` sempre cresce; ordem na exclusão; propriedade padrão; pedido durante rodada gera exatamente mais uma; rodada pulada; sem conta não chama a API; troca de conta apaga antes de enviar; volta da rede; primeiro plano antes e depois de 5 minutos.
+- [x] Implementar; `npx jest src/features/management --maxWorkers=2` passa.
 
 ## Tarefa 5: aba Gestão e saída da conta
 
@@ -176,12 +176,43 @@ export function ensureOwner(accountId: string): Promise<void>;
 - Sair da conta: o diálogo passa a dizer `Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui.` Com pendência, acrescentar `1 alteração da Gestão ainda não foi enviada e será perdida.` / `N alterações da Gestão ainda não foram enviadas e serão perdidas.` A contagem é relida ao abrir o diálogo.
 - Ao confirmar: `auth.logout()` e depois `endManagementSession()`, mesmo que o logout no servidor falhe. O Histórico não é tocado.
 
-- [ ] Testes que falham: os três estados da aba; quantidades; singular e plural; botão durante a rodada; navegação para o login; texto do diálogo com e sem pendência; dados da Gestão apagados ao sair, inclusive com erro no logout; análises preservadas.
-- [ ] Implementar; `npx jest src/features/management src/features/settings --maxWorkers=2` passa.
+- [x] Testes que falham: os três estados da aba; quantidades; singular e plural; botão durante a rodada; navegação para o login; texto do diálogo com e sem pendência; dados da Gestão apagados ao sair, inclusive com erro no logout; análises preservadas.
+- [x] Implementar; `npx jest src/features/management src/features/settings --maxWorkers=2` passa.
 
 ## Tarefa 6: README e conferência
 
-- [ ] `README.md`: na linha de `/management`, trocar `placeholder` por uma frase sobre a sincronização dos dados e os cadastros que ainda virão; na árvore de pastas, incluir `core/database`, se a pasta `core` estiver descrita ali.
-- [ ] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos.
-- [ ] `npx jest src/features/management src/features/history src/features/settings src/core --maxWorkers=2` passa.
-- [ ] Resumo final: arquivos alterados, resultado de cada comando, onde o código diferiu do plano e o que não foi verificado.
+- [x] `README.md`: na linha de `/management`, trocar `placeholder` por uma frase sobre a sincronização dos dados e os cadastros que ainda virão; na árvore de pastas, incluir `core/database`, se a pasta `core` estiver descrita ali.
+- [x] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos.
+- [x] `npx jest src/features/management src/features/history src/features/settings src/core --maxWorkers=2` passa.
+- [x] Resumo final: arquivos alterados, resultado de cada comando, onde o código diferiu do plano e o que não foi verificado.
+
+## Tarefa 7: correções da revisão
+
+Arquivos: `sync/resourceSync.ts`, `sync/coordinator.ts`, `stores/syncStore.ts`, `stores/session.ts`, `stores/recordStore.ts`, `components/ManagementSync/index.tsx`, `data.ts`, `screens/ManagementScreen/index.tsx`, `ProfileScreen/index.tsx` e os testes de cada um. Cada item começa por um teste que falha.
+
+**Conta certa em cada passo**
+
+- [x] O coordenador guarda em memória a conta dona (`activeOwner`), definida por `ensureOwner` ao terminar e zerada no início de `clearManagementData`. Uma rodada só é atual se a geração for a dela **e** `useAuthStore.getState().user?.id` for igual a `activeOwner`. `runFlushAll` confere antes de cada recurso; sem dona definida, não chama a API e devolve `interrupted`.
+- [x] Em `resourceSync`, quando a rodada não é mais atual, `deliver` (antes do envio), `pullPage` (antes e depois da chamada) e `applyRemote` **lançam** em vez de retornar. Retornar faz o motor tirar a entrada da fila ou avançar a marca-d'água sem ter gravado. Teste: sessão expira no meio da rodada, a mesma conta volta, e a exclusão que estava na fila é enviada e nenhuma página se perde. Depois de um `PUT` aceito, continuar apenas sem gravar.
+- [x] `flushAll` devolve `interrupted` também quando a rodada deixa de ser atual durante o último recurso.
+- [x] `clear()` de cada recurso: `clearOutbox()` e só depois `resetWatermark()`, porque o primeiro espera a leitura inicial do armazenamento, que senão poderia trazer a marca antiga de volta.
+
+**Nada se perde nem reaparece**
+
+- [x] `applyRemote` ignora a linha do servidor (atualizada ou excluída) se houver exclusão desse `id` na fila. Teste: `DELETE` falha com `500`, a página traz o registro, e ele não volta ao repositório.
+- [x] `useSyncStore.flush`: pedido feito enquanto a rodada conta pendências ou relê os stores também gera mais uma rodada. Conferir `rerunRequested` depois dessas esperas, sem `await` entre a última conferência e a mudança de `phase`.
+- [x] `reset()` do `useSyncStore` invalida a rodada em andamento: ela não muda mais `phase`, `pending`, `lastSyncedAt` nem consome pedido da rodada nova.
+
+**Sessão**
+
+- [x] `startManagementSession` e `endManagementSession` rodam uma por vez, na ordem em que foram chamadas. Uma falha não trava a seguinte. O `flush('boot')` fica fora dessa fila, para sair da conta não esperar a rede. Ao trocar de conta, os stores e o `useSyncStore` são zerados antes de carregar.
+- [x] `startManagementSession` que falha não gera rejeição sem tratamento, e o `ManagementSync` tenta de novo na volta da rede ou do primeiro plano. O mesmo cuidado vale para os `void` de `refreshPending` em `recordStore`.
+- [x] No Perfil, ao confirmar: primeiro `endManagementSession()`, depois `auth.logout()`, mesmo se a primeira falhar. Na ordem atual, um login feito enquanto o servidor não responde ao logout teria os dados novos apagados.
+
+**O que a tela diz**
+
+- [x] `pending` conta registros distintos na fila, não entradas: duas edições do mesmo registro são 1 alteração.
+- [x] `useSyncStore` ganha `rejected`, a quantidade de registros `failed` nos dez recursos, relida junto com `pending`. Na aba, sem pendência e com recusados: `1 registro recusado pelo servidor` / `N registros recusados pelo servidor` (variante `danger`). Com os dois, a situação mostra as pendências e, embaixo, os recusados. O aviso ao sair soma `pending` e `rejected`, sem contar duas vezes o mesmo registro.
+- [x] Rodada pulada por falta de rede: `phase: 'offline'`. Sem pendência nem recusado, mostrar `Sem conexão. A sincronização continua quando a internet voltar.` em vez de `Tudo sincronizado`; com pendência, mostrar as pendências.
+
+- [x] `npx tsc --noEmit`, `npx expo lint` e `npx jest src/features/management src/features/history src/features/settings src/core --maxWorkers=2` passam, um por vez.
