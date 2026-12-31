@@ -159,7 +159,7 @@ describe('ManagementScreen', () => {
     expect(screen.getByText('Entre para usar a Gestão')).toBeOnTheScreen();
   });
 
-  it('shows EmptyState when signed out and navigates to /login on action', async () => {
+  it('shows EmptyState when signed out, hides sync button, and navigates to /login on action', async () => {
     await renderWithTempestProviders(<ManagementScreen />);
 
     expect(screen.getByText('Entre para usar a Gestão')).toBeOnTheScreen();
@@ -168,6 +168,7 @@ describe('ManagementScreen', () => {
         'Propriedades, rebanhos, lotes, animais e medicamentos ficam ligados à sua conta.'
       )
     ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Sincronizar' })).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Entrar na conta' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/login');
@@ -230,7 +231,7 @@ describe('ManagementScreen', () => {
     expect(screen.getByText('Fazenda Boa')).toBeOnTheScreen();
   });
 
-  it('shows sync status bar states, triggers flush on button press and pull-to-refresh', async () => {
+  it('shows AppBar sync button, prioritized single-line SyncNotice, and pull-to-refresh indicator', async () => {
     setAuthState(ACCOUNT);
     setAllStoresReady();
     useAnimalStore.setState({
@@ -244,9 +245,10 @@ describe('ManagementScreen', () => {
 
     await renderWithTempestProviders(<ManagementScreen />);
 
-    expect(screen.getByText('Salvo na sua conta')).toBeOnTheScreen();
+    // Idle with 0 pending & 0 rejected: shows no sync text at all
+    expect(screen.queryByText(/Salvo na sua conta|Tudo sincronizado|Sincronizando/)).toBeNull();
 
-    const syncButton = screen.getByRole('button', { name: 'Sincronizar agora' });
+    const syncButton = screen.getByRole('button', { name: 'Sincronizar' });
     expect(syncButton).not.toBeDisabled();
     await fireEvent.press(syncButton);
     expect(flushSpy).toHaveBeenCalledWith('manual');
@@ -254,14 +256,16 @@ describe('ManagementScreen', () => {
     const list = screen.getByTestId('management-list');
     expect(list.props.refreshing).toBe(false);
 
-    // Automatic sync does not turn on pull-to-refresh indicator
+    // Automatic sync does not turn on pull-to-refresh indicator, disables button, and shows no notice even with pending/rejected
     await act(async () => {
-      useSyncStore.setState({ phase: 'syncing' });
+      useSyncStore.setState({ phase: 'syncing', pending: 2, rejected: 1 });
     });
     expect(screen.getByTestId('management-list').props.refreshing).toBe(false);
+    expect(screen.getByRole('button', { name: 'Sincronizar' })).toBeDisabled();
+    expect(screen.queryByText(/alteração|cadastro|Sincronizando/)).toBeNull();
 
     await act(async () => {
-      useSyncStore.setState({ phase: 'idle' });
+      useSyncStore.setState({ phase: 'idle', pending: 0, rejected: 0 });
     });
 
     // Gesture pull-to-refresh turns refreshing on until flush('manual') settles (even on error)
@@ -300,39 +304,45 @@ describe('ManagementScreen', () => {
     expect(screen.getByTestId('management-list').props.refreshing).toBe(false);
     expect(flushSpy).toHaveBeenCalledTimes(3);
 
+    // Priority 1: error beats rejected and pending
     await act(async () => {
-      useSyncStore.setState({ phase: 'idle', pending: 1 });
+      useSyncStore.setState({ phase: 'error', rejected: 2, pending: 2 });
     });
-    expect(screen.getByText('1 alteração pendente')).toBeOnTheScreen();
+    expect(screen.getByText('Não deu para sincronizar. Tente de novo.')).toBeOnTheScreen();
+    expect(screen.queryByText(/precisa|alteraç/)).toBeNull();
+
+    // Priority 2: rejected (singular & plural) beats offline and pending
+    await act(async () => {
+      useSyncStore.setState({ phase: 'idle', rejected: 1, pending: 2 });
+    });
+    expect(screen.getByText('1 cadastro precisa de correção')).toBeOnTheScreen();
+    expect(screen.queryByText(/alteraç/)).toBeNull();
 
     await act(async () => {
-      useSyncStore.setState({ phase: 'idle', pending: 3 });
+      useSyncStore.setState({ phase: 'offline', rejected: 2, pending: 2 });
     });
-    expect(screen.getByText('3 alterações pendentes')).toBeOnTheScreen();
+    expect(screen.getByText('2 cadastros precisam de correção')).toBeOnTheScreen();
+    expect(screen.queryByText(/Sem internet|alteraç/)).toBeNull();
 
+    // Priority 3: offline beats pending
     await act(async () => {
-      useSyncStore.setState({ phase: 'error', pending: 2 });
-    });
-    expect(screen.getByText('Não foi possível sincronizar. Tente novamente.')).toBeOnTheScreen();
-
-    await act(async () => {
-      useSyncStore.setState({ phase: 'syncing', pending: 2 });
-    });
-    expect(screen.getByText('Sincronizando…')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Sincronizar agora' })).toBeDisabled();
-
-    await act(async () => {
-      useSyncStore.setState({ phase: 'offline', pending: 0, rejected: 0 });
+      useSyncStore.setState({ phase: 'offline', rejected: 0, pending: 2 });
     });
     expect(
-      screen.getByText('Sem conexão. A sincronização continua quando a internet voltar.')
+      screen.getByText('Sem internet. O que você fizer fica salvo no aparelho.')
     ).toBeOnTheScreen();
+    expect(screen.queryByText(/alteraç/)).toBeNull();
+
+    // Priority 4: pending (singular & plural)
+    await act(async () => {
+      useSyncStore.setState({ phase: 'idle', rejected: 0, pending: 1 });
+    });
+    expect(screen.getByText('1 alteração ainda não enviada')).toBeOnTheScreen();
 
     await act(async () => {
-      useSyncStore.setState({ phase: 'idle', pending: 2, rejected: 1 });
+      useSyncStore.setState({ phase: 'idle', rejected: 0, pending: 3 });
     });
-    expect(screen.getByText('2 alterações pendentes')).toBeOnTheScreen();
-    expect(screen.getByText('1 registro recusado pelo servidor')).toBeOnTheScreen();
+    expect(screen.getByText('3 alterações ainda não enviadas')).toBeOnTheScreen();
   });
 
   it('preserves search and filters per kind, opens FilterSheet, and shows active filter count', async () => {

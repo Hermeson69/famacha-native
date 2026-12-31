@@ -23,7 +23,8 @@ import { FilterSheet } from '../../components/FilterSheet';
 import { KindTabs } from '../../components/KindTabs';
 import { ListToolbar } from '../../components/ListToolbar';
 import { RecordTile } from '../../components/RecordTile';
-import { SyncStatusBar } from '../../components/SyncStatusBar';
+import { SyncButton } from '../../components/SyncButton';
+import { SyncNotice } from '../../components/SyncNotice';
 import { MANAGEMENT_TEXTS } from '../../data';
 import { useAuthHydrated } from '../../hooks/useAuthHydrated';
 import { readManagementData, useManagementData } from '../../hooks/useManagementData';
@@ -135,7 +136,7 @@ export function ManagementScreen() {
     try {
       await flush('manual');
     } catch {
-      // Errors are surfaced via SyncStatusBar; pull spinner always clears.
+      // Errors are surfaced via SyncNotice; pull spinner always clears.
     } finally {
       if (mountedRef.current) {
         setPullRefreshing(false);
@@ -271,6 +272,7 @@ export function ManagementScreen() {
             {MANAGEMENT_TEXTS.appBarTitle}
           </ThemedText>
         }
+        actions={authHydrated && isAuthenticated ? <SyncButton /> : undefined}
       />
 
       {!authHydrated ? null : !isAuthenticated ? (
@@ -285,7 +287,7 @@ export function ManagementScreen() {
         </ScreenLayout>
       ) : (
         <View style={styles.body}>
-          <SyncStatusBar />
+          <SyncNotice />
           <KindTabs active={activeKind} counts={counts} onChange={handleSelectKind} />
 
           {isLoading ? (
