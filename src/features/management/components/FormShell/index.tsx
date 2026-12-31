@@ -26,6 +26,8 @@ import { Alert, AppBar, Button, ConfirmDialog, ThemedText } from 'tempest-react-
 import { MANAGEMENT_TEXTS } from '../../data';
 import { createStyles } from './styles.module';
 
+export { FormStatusView, type FormStatusViewProps } from './FormStatusView';
+
 const BOTTOM_MIN_PADDING = 24;
 
 type FieldRegistryContextValue = {

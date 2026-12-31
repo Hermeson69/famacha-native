@@ -1,9 +1,7 @@
-import { CaseIcon } from '@solar-icons/react-native/bold-duotone/case';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useStyles, useTheme } from 'tempest-react-native-sdk';
-import { AppBar, EmptyState, ErrorState, Spinner } from 'tempest-react-native-sdk/ui';
+import { useStyles } from 'tempest-react-native-sdk';
 
 import { useAuthStore } from '@/core/auth';
 import { routes } from '@/core/constants';
@@ -13,7 +11,7 @@ import { BatchFormFields } from '../../components/forms/BatchFormFields';
 import { HerdFormFields } from '../../components/forms/HerdFormFields';
 import { MedicineFormFields } from '../../components/forms/MedicineFormFields';
 import { PropertyFormFields } from '../../components/forms/PropertyFormFields';
-import { FormShell, type FormShellHandle } from '../../components/FormShell';
+import { FormShell, type FormShellHandle, FormStatusView } from '../../components/FormShell';
 import { MANAGEMENT_TEXTS } from '../../data';
 import { useAuthHydrated } from '../../hooks/useAuthHydrated';
 import { useManagementData } from '../../hooks/useManagementData';
@@ -235,8 +233,6 @@ function RecordFormContent({
   kind: ManagementKind;
   recordId?: string;
 }) {
-  const theme = useTheme();
-  const styles = useStyles(createStyles);
   const config = FORM_CONFIGS[kind];
   const store = config.useStore();
   const data = useManagementData();
@@ -288,46 +284,32 @@ function RecordFormContent({
 
   if (recordId && !record && !foundOnOpen) {
     if (store.status === 'idle' || store.status === 'loading') {
-      return (
-        <View style={styles.page}>
-          <AppBar title={title} showBack onBack={handleExit} />
-          <View style={styles.stateWrap}>
-            <Spinner size="lg" />
-          </View>
-        </View>
-      );
+      return <FormStatusView mode="loading" title={title} onBack={handleExit} />;
     }
 
     if (store.status === 'error') {
       return (
-        <View style={styles.page}>
-          <AppBar title={title} showBack onBack={handleExit} />
-          <View style={styles.stateWrap}>
-            <ErrorState
-              title={MANAGEMENT_TEXTS.readErrorTitle}
-              retryLabel={MANAGEMENT_TEXTS.readErrorRetry}
-              onRetry={() => {
-                void store.load();
-              }}
-            />
-          </View>
-        </View>
+        <FormStatusView
+          mode="error"
+          title={title}
+          onBack={handleExit}
+          onRetry={() => {
+            void store.load();
+          }}
+        />
       );
     }
 
     return (
-      <View style={styles.page}>
-        <AppBar title={title} showBack onBack={handleExit} />
-        <View style={styles.stateWrap}>
-          <EmptyState
-            icon={<CaseIcon size={40} color={theme.colors.textMuted} />}
-            title={MANAGEMENT_TEXTS.form.recordMissingTitle}
-            description={MANAGEMENT_TEXTS.form.recordMissingDescription}
-            actionLabel={MANAGEMENT_TEXTS.form.backToManagement}
-            onAction={handleExit}
-          />
-        </View>
-      </View>
+      <FormStatusView
+        mode="missing"
+        title={title}
+        onBack={handleExit}
+        missingTitle={MANAGEMENT_TEXTS.form.recordMissingTitle}
+        missingDescription={MANAGEMENT_TEXTS.form.recordMissingDescription}
+        missingActionLabel={MANAGEMENT_TEXTS.form.backToManagement}
+        onMissingAction={handleExit}
+      />
     );
   }
 
@@ -359,7 +341,6 @@ function RecordFormContent({
 
 /** Create/edit screen for a management record at `/management/<kind>?id=<id>`. */
 export function RecordFormScreen() {
-  const theme = useTheme();
   const styles = useStyles(createStyles);
 
   const authHydrated = useAuthHydrated();
@@ -382,22 +363,15 @@ export function RecordFormScreen() {
 
   if (!isManagementKind(rawKind)) {
     return (
-      <View style={styles.page}>
-        <AppBar
-          title={MANAGEMENT_TEXTS.appBarTitle}
-          showBack
-          onBack={() => router.replace(routes.management)}
-        />
-        <View style={styles.stateWrap}>
-          <EmptyState
-            icon={<CaseIcon size={40} color={theme.colors.textMuted} />}
-            title={MANAGEMENT_TEXTS.form.notFoundTitle}
-            description={MANAGEMENT_TEXTS.form.notFoundDescription}
-            actionLabel={MANAGEMENT_TEXTS.form.backToManagement}
-            onAction={() => router.replace(routes.management)}
-          />
-        </View>
-      </View>
+      <FormStatusView
+        mode="missing"
+        title={MANAGEMENT_TEXTS.appBarTitle}
+        onBack={() => router.replace(routes.management)}
+        missingTitle={MANAGEMENT_TEXTS.form.notFoundTitle}
+        missingDescription={MANAGEMENT_TEXTS.form.notFoundDescription}
+        missingActionLabel={MANAGEMENT_TEXTS.form.backToManagement}
+        onMissingAction={() => router.replace(routes.management)}
+      />
     );
   }
 
