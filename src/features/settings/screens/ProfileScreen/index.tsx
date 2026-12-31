@@ -8,11 +8,12 @@ import { router } from 'expo-router';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useStyles, useTheme, useUserPreferences } from 'tempest-react-native-sdk';
-import { AppBar, Card, ConfirmDialog, Select, ThemedText } from 'tempest-react-native-sdk/ui';
+import { AppBar, Card, ConfirmDialog, ThemedText } from 'tempest-react-native-sdk/ui';
 
 import { accountDisplayName, auth, useAuthStore } from '@/core/auth';
 import { APP_VERSION, routes } from '@/core/constants';
 import { endManagementSession, useSyncStore } from '@/features/management';
+import { SelectField } from '@/shared/components';
 import { useAppStore } from '@/shared/stores/appStore';
 
 import { SettingsRow } from '../../components/SettingsRow';
@@ -149,7 +150,7 @@ export function ProfileScreen() {
           </ThemedText>
           <Card variant="outlined" padding="none" style={styles.card}>
             <SettingsRow icon={MoonIcon} label={PROFILE_TEXTS.themeLabel}>
-              <Select
+              <SelectField
                 variant="chip"
                 aria-label={PROFILE_TEXTS.themeAriaLabel}
                 options={THEME_OPTIONS}
@@ -159,7 +160,7 @@ export function ProfileScreen() {
             </SettingsRow>
             <View style={styles.divider} />
             <SettingsRow icon={UserIcon} label={PROFILE_TEXTS.userTypeLabel}>
-              <Select
+              <SelectField
                 variant="chip"
                 aria-label={PROFILE_TEXTS.userTypeAriaLabel}
                 options={USER_TYPE_OPTIONS}
