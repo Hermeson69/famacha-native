@@ -54,6 +54,7 @@ function RootNavigator() {
             <Stack.Screen name="result" options={{ gestureEnabled: false }} />
             <Stack.Screen name="result/[id]" />
             <Stack.Screen name="management/[kind]" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="management/animal/[id]/index" />
             <Stack.Screen name="management/animal/[id]/[event]" options={{ gestureEnabled: false }} />
             <Stack.Screen name="vision-lab" />
           </Stack.Protected>

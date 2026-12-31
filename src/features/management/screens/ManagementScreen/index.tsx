@@ -16,7 +16,7 @@ import {
 } from 'tempest-react-native-sdk/ui';
 
 import { useAuthStore } from '@/core/auth';
-import { recordForm, routes } from '@/core/constants';
+import { animalSheet, recordForm, routes } from '@/core/constants';
 
 import { DeleteDialog } from '../../components/DeleteDialog';
 import { FilterSheet } from '../../components/FilterSheet';
@@ -202,7 +202,7 @@ export function ManagementScreen() {
 
   const handleOpenRecord = useCallback(
     (id: string) => {
-      router.push(recordForm(activeKind, id));
+      router.push(activeKind === 'animals' ? animalSheet(id) : recordForm(activeKind, id));
     },
     [activeKind]
   );

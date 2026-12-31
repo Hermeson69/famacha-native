@@ -553,10 +553,34 @@ describe('ManagementScreen', () => {
     ).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByText('Mimosa'));
-    expect(mockRouter.push).toHaveBeenCalledWith('/management/animals?id=a1');
+    expect(mockRouter.push).toHaveBeenCalledWith('/management/animal/a1');
 
     await fireEvent.press(screen.getByRole('button', { name: 'Novo animal' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/management/animals');
+  });
+
+  it('opens the form when tapping a batch in the list', async () => {
+    setAuthState(ACCOUNT);
+    setAllStoresReady();
+    useBatchStore.setState({
+      records: [
+        {
+          id: 'b1',
+          name: 'Lote Maternidade',
+          propertyId: null,
+          description: null,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+      status: 'ready',
+    });
+    mockSearchParams = { tab: 'batches' };
+
+    await renderWithTempestProviders(<ManagementScreen />);
+
+    await fireEvent.press(screen.getByText('Lote Maternidade'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/management/batches?id=b1');
   });
 
   it('handles blocked delete, confirmed delete, delete error, and recalculates block on confirm', async () => {
