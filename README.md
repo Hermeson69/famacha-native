@@ -41,12 +41,13 @@ src/
 ├── core/
 │   ├── auth/             sessão com a `famacha-api` (`createTempestAuth`), conta e erros PT-BR
 │   ├── constants/        app.ts, routes.ts
+│   ├── database/         database.ts (expo-sqlite compartilhado entre Histórico e Gestão)
 │   └── providers/        AppProviders (SDK, tema da marca e `SessionExpiredNotice`)
 ├── features/
 │   ├── auth/             LoginScreen e validação de credenciais
 │   ├── diagnosis/        CameraScreen, ResultScreen, photoHandoff em memória
 │   ├── history/          Histórico e detalhe persistentes
-│   │   ├── storage/      database.ts (expo-sqlite), photos.ts (expo-file-system), historyRepo(.web).ts
+│   │   ├── storage/      photos.ts (expo-file-system), historyRepo(.web).ts
 │   │   └── historyStore.ts store do SDK ligado ao repositório
 │   └── <feature>/
 │       ├── screens/<Screen>/ index.tsx + styles.module.ts
@@ -92,5 +93,5 @@ src/
 | `/result` | Prévia e análise ✅ (modelos ONNX no aparelho, numa página web oculta; internet só para baixar os modelos na primeira vez; perfil Analista pode marcar o nível FAMACHA de 1 a 5) |
 | `/profile` | Perfil ✅ (conta, tema, tipo de usuário e sobre; sincronização e notificações pendentes) |
 | `/history`, `/result/:id` | Histórico ✅ (análises gravadas no aparelho; perfil Analista pode marcar o nível FAMACHA de 1 a 5 e exportar as análises em ZIP com planilha e imagens) |
-| `/management` | placeholder |
+| `/management` | Base offline e sincronização dos dez recursos da Gestão implementadas; tela provisória com resumo do que foi baixado enquanto os cadastros chegam na próxima atualização |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |

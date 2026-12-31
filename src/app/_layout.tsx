@@ -8,6 +8,7 @@ import { ErrorPage } from 'tempest-react-native-sdk/screens';
 
 import { restoreSession } from '@/core/auth';
 import { AppProviders } from '@/core/providers/AppProviders';
+import { ManagementSync } from '@/features/management';
 import { AppSplash } from '@/shared/components';
 
 void SplashScreen.preventAutoHideAsync();
@@ -39,6 +40,7 @@ function RootNavigator() {
 
   return (
     <View style={styles.root}>
+      <ManagementSync />
       {isHydrated ? (
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
           <Stack.Protected guard={!hasCompletedOnboarding}>
