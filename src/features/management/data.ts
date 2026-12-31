@@ -91,4 +91,17 @@ export const MANAGEMENT_TEXTS = {
     movementsEmpty:
       'Nenhuma movimentação. Registre a saída do animal: morte, roubo, alimentação ou empréstimo.',
   },
+  animalLink: {
+    linkedTo: (name: string) => `Ligado a ${name}`,
+    unlinkLabel: 'Desfazer',
+    divergentSpecies: (animalSpecies: string, analysisSpecies: string) =>
+      `O animal está cadastrado como ${animalSpecies}, mas a análise está como ${analysisSpecies}.`,
+    useSpecies: (species: string) => `Usar ${species} na análise`,
+    linkTo: (name: string) => `Ligar a ${name}`,
+    multiplePrompt:
+      'Mais de um animal tem este brinco. Escolha qual é o desta análise.',
+    notFound: 'Nenhum animal com este brinco',
+    registerAnimal: 'Cadastrar este animal',
+    linkedElsewhere: 'O cadastro desse animal ainda não está neste aparelho.',
+  },
 } as const;
