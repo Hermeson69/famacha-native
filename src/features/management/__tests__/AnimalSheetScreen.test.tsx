@@ -383,6 +383,8 @@ describe('AnimalSheetScreen', () => {
       species: 'ovino',
       vetScore: null,
       notes: '',
+      syncStatus: 'pending',
+      ownerId: null,
     };
     const ana2: AnalysisRecord = {
       ...ana1,
@@ -465,6 +467,8 @@ describe('AnimalSheetScreen', () => {
       species: 'ovino' as const,
       vetScore: null,
       notes: `Análise ${i + 1}`,
+      syncStatus: 'pending' as const,
+      ownerId: null,
     }));
     useHistoryStore.setState({ records: analyses, status: 'ready' });
 
@@ -500,6 +504,8 @@ describe('AnimalSheetScreen', () => {
       species: 'ovino',
       vetScore: null,
       notes: '',
+      syncStatus: 'pending',
+      ownerId: null,
     };
     useHistoryStore.setState({ records: [linkedAnalysis], status: 'ready' });
     jest.spyOn(useHistoryStore.getState(), 'load').mockResolvedValue(undefined);

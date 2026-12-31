@@ -38,6 +38,8 @@ function makeRecord(overrides: Partial<AnalysisRecord> = {}): AnalysisRecord {
   const base = makeNewRecord(overrides);
   return {
     ...base,
+    syncStatus: overrides.syncStatus ?? 'pending',
+    ownerId: overrides.ownerId ?? null,
     updatedAt: overrides.updatedAt ?? base.createdAt,
   };
 }

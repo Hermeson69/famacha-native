@@ -110,6 +110,8 @@ const PENDING_RECORD: AnalysisRecord = {
   species: 'ovino',
   vetScore: null,
   notes: 'Animal em observação',
+  syncStatus: 'pending',
+  ownerId: null,
 };
 
 const VALIDATED_RECORD: AnalysisRecord = {

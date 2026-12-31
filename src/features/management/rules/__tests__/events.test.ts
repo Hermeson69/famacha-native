@@ -140,6 +140,8 @@ function makeAnalysis(overrides: Partial<AnalysisRecord> = {}): AnalysisRecord {
     species: 'ovino',
     vetScore: null,
     notes: '',
+    syncStatus: 'pending',
+    ownerId: null,
     ...overrides,
   };
 }

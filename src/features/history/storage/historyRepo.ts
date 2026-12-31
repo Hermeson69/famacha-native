@@ -1,11 +1,18 @@
 import type {
   AnalysisPatch,
   AnalysisRecord,
+  HistorySyncStatus,
   NewAnalysisRecord,
   VetScore,
 } from '../types';
+import type { RecordRepo } from '@/features/management/storage/recordRepo';
 import { getDatabase } from '@/core/database';
-import { deletePhoto, existingPhotoUri, importPhoto } from './photos';
+import {
+  deletePhoto,
+  deletePhotosDirectory,
+  existingPhotoUri,
+  importPhoto,
+} from './photos';
 
 type AnalysisRow = {
   id: string;
@@ -16,11 +23,24 @@ type AnalysisRow = {
 
 type StoredPayload = Omit<
   AnalysisRecord,
-  'imageOriginalUri' | 'imageCropUri'
+  'imageOriginalUri' | 'imageCropUri' | 'syncStatus' | 'ownerId'
 > & {
   imageOriginalFile: string | null;
   imageCropFile: string | null;
+  syncStatus?: HistorySyncStatus;
+  ownerId?: string | null;
 };
+
+let writeQueue: Promise<void> = Promise.resolve();
+
+function runSerialized<T>(task: () => Promise<T>): Promise<T> {
+  const next = writeQueue.then(task, task);
+  writeQueue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
 
 function isRecordObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -33,6 +53,10 @@ function isValidVetScore(value: unknown): value is VetScore {
     value >= 1 &&
     value <= 5
   );
+}
+
+function isValidSyncStatus(value: unknown): value is HistorySyncStatus {
+  return value === 'pending' || value === 'synced' || value === 'failed';
 }
 
 function isStoredPayload(value: unknown): value is StoredPayload {
@@ -63,7 +87,17 @@ function isStoredPayload(value: unknown): value is StoredPayload {
       typeof value.linkedAnimalId === 'string') &&
     (value.species === 'ovino' || value.species === 'caprino') &&
     (value.vetScore === null || isValidVetScore(value.vetScore)) &&
-    typeof value.notes === 'string'
+    typeof value.notes === 'string' &&
+    (value.syncStatus === undefined || isValidSyncStatus(value.syncStatus)) &&
+    (value.syncedAt === undefined ||
+      (typeof value.syncedAt === 'number' && Number.isFinite(value.syncedAt))) &&
+    (value.syncError === undefined || typeof value.syncError === 'string') &&
+    (value.ownerId === undefined ||
+      value.ownerId === null ||
+      typeof value.ownerId === 'string') &&
+    (value.imageOriginalKey === undefined ||
+      typeof value.imageOriginalKey === 'string') &&
+    (value.imageCropKey === undefined || typeof value.imageCropKey === 'string')
   );
 }
 
@@ -86,24 +120,34 @@ function parseStoredPayload(row: AnalysisRow): StoredPayload | null {
 }
 
 function toRecord(payload: StoredPayload): AnalysisRecord {
-  const { imageOriginalFile, imageCropFile, ...rest } = payload;
+  const { imageOriginalFile, imageCropFile, syncStatus, ownerId, ...rest } = payload;
   return {
     ...rest,
+    syncStatus: syncStatus ?? 'pending',
+    ownerId: ownerId ?? null,
     imageOriginalUri: imageOriginalFile ? existingPhotoUri(imageOriginalFile) : null,
     imageCropUri: imageCropFile ? existingPhotoUri(imageCropFile) : null,
   };
 }
 
 function toPayload(
-  record: NewAnalysisRecord,
+  record: NewAnalysisRecord | AnalysisRecord,
   updatedAt: number,
   imageOriginalFile: string | null,
   imageCropFile: string | null
 ): StoredPayload {
-  const { imageOriginalUri: _orig, imageCropUri: _crop, ...rest } = record;
+  const {
+    imageOriginalUri: _orig,
+    imageCropUri: _crop,
+    syncStatus,
+    ownerId,
+    ...rest
+  } = record;
   return {
     ...rest,
     updatedAt,
+    syncStatus: syncStatus ?? 'pending',
+    ownerId: ownerId ?? null,
     imageOriginalFile,
     imageCropFile,
   };
@@ -149,95 +193,286 @@ export const HistoryRepo = {
   },
 
   async save(record: NewAnalysisRecord): Promise<AnalysisRecord> {
-    const db = await getDatabase();
-    const existing = await db.getFirstAsync<{ id: string }>(
-      'SELECT id FROM analyses WHERE id = ?',
-      [record.id]
-    );
-    if (existing) {
-      throw new Error(`Analysis record "${record.id}" already exists.`);
-    }
+    return runSerialized(async () => {
+      const db = await getDatabase();
+      const existing = await db.getFirstAsync<{ id: string }>(
+        'SELECT id FROM analyses WHERE id = ?',
+        [record.id]
+      );
+      if (existing) {
+        throw new Error(`Analysis record "${record.id}" already exists.`);
+      }
 
-    const encodedId = encodeURIComponent(record.id);
-    const copiedFiles: string[] = [];
-    let imageOriginalFile: string | null = null;
-    let imageCropFile: string | null = null;
+      const encodedId = encodeURIComponent(record.id);
+      const copiedFiles: string[] = [];
+      let imageOriginalFile: string | null = null;
+      let imageCropFile: string | null = null;
 
-    try {
-      if (record.imageOriginalUri) {
-        imageOriginalFile = await importPhoto(
-          record.imageOriginalUri,
-          `${encodedId}-original`
+      try {
+        if (record.imageOriginalUri) {
+          imageOriginalFile = await importPhoto(
+            record.imageOriginalUri,
+            `${encodedId}-original`
+          );
+          copiedFiles.push(imageOriginalFile);
+        }
+        if (record.imageCropUri) {
+          imageCropFile = await importPhoto(record.imageCropUri, `${encodedId}-crop`);
+          copiedFiles.push(imageCropFile);
+        }
+
+        const updatedAt = record.createdAt;
+        const payload = toPayload(record, updatedAt, imageOriginalFile, imageCropFile);
+
+        await db.runAsync(
+          'INSERT INTO analyses (id, created_at, updated_at, payload) VALUES (?, ?, ?, ?)',
+          [record.id, record.createdAt, updatedAt, JSON.stringify(payload)]
         );
-        copiedFiles.push(imageOriginalFile);
-      }
-      if (record.imageCropUri) {
-        imageCropFile = await importPhoto(record.imageCropUri, `${encodedId}-crop`);
-        copiedFiles.push(imageCropFile);
-      }
 
-      const updatedAt = record.createdAt;
-      const payload = toPayload(record, updatedAt, imageOriginalFile, imageCropFile);
+        return toRecord(payload);
+      } catch (error) {
+        for (const fileName of copiedFiles) {
+          safeDeletePhoto(fileName);
+        }
+        throw error;
+      }
+    });
+  },
 
-      await db.runAsync(
-        'INSERT INTO analyses (id, created_at, updated_at, payload) VALUES (?, ?, ?, ?)',
-        [record.id, record.createdAt, updatedAt, JSON.stringify(payload)]
+  async saveIf(record: AnalysisRecord, expected: number | null): Promise<boolean> {
+    return runSerialized(async () => {
+      const db = await getDatabase();
+      const row = await db.getFirstAsync<AnalysisRow>(
+        'SELECT id, created_at, updated_at, payload FROM analyses WHERE id = ?',
+        [record.id]
       );
 
-      return toRecord(payload);
-    } catch (error) {
-      for (const fileName of copiedFiles) {
-        safeDeletePhoto(fileName);
+      if (expected === null) {
+        if (row) return false;
+        const payload = toPayload(record, record.updatedAt, null, null);
+        await db.runAsync(
+          'INSERT INTO analyses (id, created_at, updated_at, payload) VALUES (?, ?, ?, ?)',
+          [record.id, record.createdAt, record.updatedAt, JSON.stringify(payload)]
+        );
+        return true;
       }
-      throw error;
-    }
+
+      if (!row) return false;
+      const existing = parseStoredPayload(row);
+      if (!existing || existing.updatedAt !== expected) {
+        return false;
+      }
+
+      const payload = toPayload(
+        record,
+        record.updatedAt,
+        existing.imageOriginalFile,
+        existing.imageCropFile
+      );
+      await db.runAsync(
+        'UPDATE analyses SET created_at = ?, updated_at = ?, payload = ? WHERE id = ?',
+        [record.createdAt, record.updatedAt, JSON.stringify(payload), record.id]
+      );
+      return true;
+    });
+  },
+
+  async attachPhoto(
+    id: string,
+    slot: 'original' | 'crop',
+    fileName: string
+  ): Promise<boolean> {
+    return runSerialized(async () => {
+      const db = await getDatabase();
+      const row = await db.getFirstAsync<AnalysisRow>(
+        'SELECT id, created_at, updated_at, payload FROM analyses WHERE id = ?',
+        [id]
+      );
+      if (!row) return false;
+
+      const existing = parseStoredPayload(row);
+      if (!existing) return false;
+
+      const nextPayload: StoredPayload = {
+        ...existing,
+        ...(slot === 'original'
+          ? { imageOriginalFile: fileName }
+          : { imageCropFile: fileName }),
+      };
+
+      await db.runAsync('UPDATE analyses SET payload = ? WHERE id = ?', [
+        JSON.stringify(nextPayload),
+        id,
+      ]);
+      return true;
+    });
   },
 
   async update(id: string, patch: AnalysisPatch): Promise<AnalysisRecord | null> {
-    const db = await getDatabase();
-    const row = await db.getFirstAsync<AnalysisRow>(
-      'SELECT id, created_at, updated_at, payload FROM analyses WHERE id = ?',
-      [id]
-    );
-    if (!row) return null;
+    return runSerialized(async () => {
+      const db = await getDatabase();
+      const row = await db.getFirstAsync<AnalysisRow>(
+        'SELECT id, created_at, updated_at, payload FROM analyses WHERE id = ?',
+        [id]
+      );
+      if (!row) return null;
 
-    const existing = parseStoredPayload(row);
-    if (!existing) return null;
+      const existing = parseStoredPayload(row);
+      if (!existing) return null;
 
-    const updatedAt = Date.now();
-    const nextPayload: StoredPayload = {
-      ...existing,
-      ...(patch.animalId !== undefined ? { animalId: patch.animalId } : {}),
-      ...(patch.linkedAnimalId !== undefined
-        ? { linkedAnimalId: patch.linkedAnimalId }
-        : {}),
-      ...(patch.species !== undefined ? { species: patch.species } : {}),
-      ...(patch.vetScore !== undefined ? { vetScore: patch.vetScore } : {}),
-      ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
-      updatedAt,
-    };
+      const updatedAt = Math.max(Date.now(), existing.updatedAt + 1);
+      const { syncError: _clearedError, ...base } = existing;
+      const nextPayload: StoredPayload = {
+        ...base,
+        ...(patch.animalId !== undefined ? { animalId: patch.animalId } : {}),
+        ...(patch.linkedAnimalId !== undefined
+          ? { linkedAnimalId: patch.linkedAnimalId }
+          : {}),
+        ...(patch.species !== undefined ? { species: patch.species } : {}),
+        ...(patch.vetScore !== undefined ? { vetScore: patch.vetScore } : {}),
+        ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
+        syncStatus: 'pending',
+        ownerId: base.ownerId ?? null,
+        updatedAt,
+      };
 
-    await db.runAsync(
-      'UPDATE analyses SET updated_at = ?, payload = ? WHERE id = ?',
-      [updatedAt, JSON.stringify(nextPayload), id]
-    );
+      await db.runAsync(
+        'UPDATE analyses SET updated_at = ?, payload = ? WHERE id = ?',
+        [updatedAt, JSON.stringify(nextPayload), id]
+      );
 
-    return toRecord(nextPayload);
+      return toRecord(nextPayload);
+    });
   },
 
   async remove(id: string): Promise<void> {
-    const db = await getDatabase();
-    const row = await db.getFirstAsync<AnalysisRow>(
-      'SELECT id, created_at, updated_at, payload FROM analyses WHERE id = ?',
-      [id]
-    );
-    await db.runAsync('DELETE FROM analyses WHERE id = ?', [id]);
+    return runSerialized(async () => {
+      const db = await getDatabase();
+      const row = await db.getFirstAsync<AnalysisRow>(
+        'SELECT id, created_at, updated_at, payload FROM analyses WHERE id = ?',
+        [id]
+      );
+      await db.runAsync('DELETE FROM analyses WHERE id = ?', [id]);
 
-    if (!row) return;
-    const parsed = parseStoredPayload(row);
-    if (!parsed) return;
+      if (!row) return;
+      const parsed = parseStoredPayload(row);
+      if (!parsed) return;
 
-    safeDeletePhoto(parsed.imageOriginalFile);
-    safeDeletePhoto(parsed.imageCropFile);
+      safeDeletePhoto(parsed.imageOriginalFile);
+      safeDeletePhoto(parsed.imageCropFile);
+    });
   },
+
+  async removeIf(id: string, expected: number): Promise<boolean> {
+    return runSerialized(async () => {
+      const db = await getDatabase();
+      const row = await db.getFirstAsync<AnalysisRow>(
+        'SELECT id, created_at, updated_at, payload FROM analyses WHERE id = ?',
+        [id]
+      );
+      if (!row) return false;
+
+      const parsed = parseStoredPayload(row);
+      if (!parsed || parsed.updatedAt !== expected) {
+        return false;
+      }
+
+      await db.runAsync('DELETE FROM analyses WHERE id = ?', [id]);
+      safeDeletePhoto(parsed.imageOriginalFile);
+      safeDeletePhoto(parsed.imageCropFile);
+      return true;
+    });
+  },
+
+  async clear(): Promise<void> {
+    return runSerialized(async () => {
+      const db = await getDatabase();
+      await db.runAsync('DELETE FROM analyses');
+      try {
+        deletePhotosDirectory();
+      } catch (error) {
+        if (__DEV__) {
+          console.warn('Failed to delete analyses photos directory:', error);
+        }
+      }
+    });
+  },
+
+  async adoptUnowned(accountId: string): Promise<void> {
+    return runSerialized(async () => {
+      const db = await getDatabase();
+      const rows = await db.getAllAsync<AnalysisRow>(
+        'SELECT id, created_at, updated_at, payload FROM analyses'
+      );
+      for (const row of rows) {
+        const parsed = parseStoredPayload(row);
+        if (parsed && (parsed.ownerId ?? null) === null) {
+          const nextPayload: StoredPayload = { ...parsed, ownerId: accountId };
+          await db.runAsync('UPDATE analyses SET payload = ? WHERE id = ?', [
+            JSON.stringify(nextPayload),
+            row.id,
+          ]);
+        }
+      }
+    });
+  },
+
+  async removeForeign(accountId: string): Promise<void> {
+    return runSerialized(async () => {
+      const db = await getDatabase();
+      const rows = await db.getAllAsync<AnalysisRow>(
+        'SELECT id, created_at, updated_at, payload FROM analyses'
+      );
+      for (const row of rows) {
+        const parsed = parseStoredPayload(row);
+        if (
+          parsed &&
+          parsed.ownerId !== undefined &&
+          parsed.ownerId !== null &&
+          parsed.ownerId !== accountId
+        ) {
+          await db.runAsync('DELETE FROM analyses WHERE id = ?', [row.id]);
+          safeDeletePhoto(parsed.imageOriginalFile);
+          safeDeletePhoto(parsed.imageCropFile);
+        }
+      }
+    });
+  },
+};
+
+/** RecordRepo adapter whose save writes directly without importing temporary photo files. */
+export const analysisRecordRepo: RecordRepo<AnalysisRecord> = {
+  list: () => HistoryRepo.list(),
+  getById: (id) => HistoryRepo.getById(id),
+  save: (record) =>
+    runSerialized(async () => {
+      const db = await getDatabase();
+      const row = await db.getFirstAsync<AnalysisRow>(
+        'SELECT id, created_at, updated_at, payload FROM analyses WHERE id = ?',
+        [record.id]
+      );
+      const existing = row ? parseStoredPayload(row) : null;
+      const payload = toPayload(
+        record,
+        record.updatedAt,
+        existing ? existing.imageOriginalFile : null,
+        existing ? existing.imageCropFile : null
+      );
+
+      if (row) {
+        await db.runAsync(
+          'UPDATE analyses SET created_at = ?, updated_at = ?, payload = ? WHERE id = ?',
+          [record.createdAt, record.updatedAt, JSON.stringify(payload), record.id]
+        );
+      } else {
+        await db.runAsync(
+          'INSERT INTO analyses (id, created_at, updated_at, payload) VALUES (?, ?, ?, ?)',
+          [record.id, record.createdAt, record.updatedAt, JSON.stringify(payload)]
+        );
+      }
+    }),
+  saveIf: (record, expected) => HistoryRepo.saveIf(record, expected),
+  remove: (id) => HistoryRepo.remove(id),
+  removeIf: (id, expected) => HistoryRepo.removeIf(id, expected),
+  clear: () => HistoryRepo.clear(),
 };

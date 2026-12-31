@@ -122,6 +122,8 @@ const SAMPLE_RECORDS: AnalysisRecord[] = [
     species: 'ovino',
     vetScore: 4,
     notes: 'Lote norte',
+    syncStatus: 'pending',
+    ownerId: null,
   },
   {
     id: 'rec-caprino',
@@ -139,6 +141,8 @@ const SAMPLE_RECORDS: AnalysisRecord[] = [
     species: 'caprino',
     vetScore: null,
     notes: 'Lote sul',
+    syncStatus: 'pending',
+    ownerId: null,
   },
 ];
 
