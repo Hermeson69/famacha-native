@@ -307,7 +307,7 @@ describe('verminose forms and analysis linking', () => {
     });
   });
 
-  it('prefills verminose from analysis with localAnalysisId, null analysisId, and vetScore priority', () => {
+  it('prefills verminose from analysis with analysisId, localAnalysisId, and vetScore priority', () => {
     const withVet = verminoseDraftFromAnalysis(
       makeAnalysis({
         id: 'ana-vet',
@@ -321,7 +321,7 @@ describe('verminose forms and analysis linking', () => {
       famachaScore: '2',
       opgExam: '',
       hairsStanding: false,
-      analysisId: null,
+      analysisId: 'ana-vet',
       localAnalysisId: 'ana-vet',
     });
 
