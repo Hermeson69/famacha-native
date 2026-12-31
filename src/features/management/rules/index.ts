@@ -7,6 +7,18 @@ export {
   validateAnimal,
 } from './animalDraft';
 export {
+  type AnimalLinkView,
+  animalLinkView,
+  type AnimalMatch,
+  animalSummary,
+  earringKey,
+  isSpeciesDivergent,
+  type LinkChoice,
+  linkedIdFor,
+  resolveAnimalMatch,
+  speciesOfAnimal,
+} from './animalLink';
+export {
   animalRemovalDetail,
   type AnimalRemovalImpact,
   animalRemovalImpact,
