@@ -26,6 +26,8 @@ import {
   useHistoryStore,
   type VetScore,
 } from '@/features/history';
+import { AnimalLinkPanel } from '@/features/management/components/AnimalLinkPanel';
+import { useAnimalLink } from '@/features/management/hooks/useAnimalLink';
 import { useAppStore } from '@/shared/stores/appStore';
 
 import { engineFailure, logAnalysisError, toAnalysisFailure } from '../../analysisFailure';
@@ -91,6 +93,12 @@ export function PhotoStep({
   const [saving, setSaving] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const savingRef = useRef(false);
+
+  const animalLink = useAnimalLink({
+    earring: animalId,
+    species,
+    initial: null,
+  });
 
   const isReady = status.state === 'ready';
   const engineError = status.state === 'failed' ? status.error : null;
@@ -170,6 +178,7 @@ export function PhotoStep({
         detection: analysis.detection,
         classification: analysis.classification,
         animalId: animalId.trim(),
+        linkedAnimalId: animalLink.linkedAnimalId,
         species,
         vetScore: isAnalyst ? vetScore : null,
         notes: '',
@@ -182,7 +191,17 @@ export function PhotoStep({
       savingRef.current = false;
       setSaving(false);
     }
-  }, [add, animalId, isAnalyst, onSaved, result, species, toast, vetScore]);
+  }, [
+    add,
+    animalId,
+    animalLink.linkedAnimalId,
+    isAnalyst,
+    onSaved,
+    result,
+    species,
+    toast,
+    vetScore,
+  ]);
 
   const skipButton = isOnly ? null : (
     <Button
@@ -224,6 +243,14 @@ export function PhotoStep({
                 species={species}
                 onAnimalIdChange={setAnimalId}
                 onSpeciesChange={setSpecies}
+                afterAnimalId={
+                  <AnimalLinkPanel
+                    view={animalLink.view}
+                    species={species}
+                    onChoose={animalLink.choose}
+                    onSpeciesChange={setSpecies}
+                  />
+                }
               />
               {isAnalyst ? <FamachaScale vetScore={vetScore} onChange={setVetScore} /> : null}
             </View>
