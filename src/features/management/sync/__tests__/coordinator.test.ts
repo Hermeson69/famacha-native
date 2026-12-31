@@ -5,6 +5,7 @@ import { TempestApiError } from 'tempest-react-native-sdk/http';
 process.env.EXPO_PUBLIC_FAMACHA_API_URL = 'https://api.famacha.test';
 
 jest.mock('expo-sqlite', () => jest.requireActual('../../../../../jest/fakeSqlite'));
+jest.mock('expo-file-system', () => jest.requireActual('../../../../../jest/fakeFileSystem'));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<typeof import('@react-native-async-storage/async-storage')>(
     '@react-native-async-storage/async-storage/jest/async-storage-mock'
@@ -62,11 +63,26 @@ function loadAsyncStorage() {
   return jest.requireMock<typeof AsyncStorage>('@react-native-async-storage/async-storage');
 }
 
+const fakeFs = jest.requireActual<{
+  File: new (...uris: string[]) => {
+    uri: string;
+    exists: boolean;
+    writeSync(content: string): void;
+  };
+  __resetFileSystem: () => void;
+}>('../../../../../jest/fakeFileSystem');
+
+function loadHistoryStorage() {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('../../../history/storage/historyRepo') as typeof import('../../../history/storage/historyRepo');
+}
+
 describe('management sync coordinator', () => {
   beforeEach(async () => {
     jest.resetModules();
     jest.clearAllMocks();
     fakeSqlite.__resetSqlite();
+    fakeFs.__resetFileSystem();
     await loadAsyncStorage().clear();
     const { useAuthStore } = loadAuth();
     useAuthStore.setState({ user: null, token: null });
@@ -126,6 +142,7 @@ describe('management sync coordinator', () => {
       '/api/batches/changes',
       '/api/medicines/changes',
       '/api/animals/changes',
+      '/api/analyses/changes',
       '/api/verminoses/changes',
       '/api/weight-events/changes',
       '/api/clinical-occurrences/changes',
@@ -355,5 +372,82 @@ describe('management sync coordinator', () => {
     await ensureOwner('user-2');
     expect(await propertyRepo.list()).toEqual([]);
     expect(await storage.getItem('famachapp.management.owner')).toBe('user-2');
+  });
+
+  it('keeps analyses and photos on clearManagementData, recovers same account with original createdAt and requeues pending, and deletes previous account on switch', async () => {
+    const { ensureOwner, requeueAllPending, clearManagementData, analysisSync } = loadSync();
+    const { propertyRepo } = loadStorage();
+    const { HistoryRepo } = loadHistoryStorage();
+
+    const makeTempPhoto = (name: string) => {
+      const f = new fakeFs.File(`file:///cache/${name}.jpg`);
+      f.writeSync(`bytes-${name}`);
+      return f.uri;
+    };
+
+    const makeNew = (id: string, ownerId: string | null, createdAt = 1000) => ({
+      id,
+      createdAt,
+      imageOriginalUri: makeTempPhoto(`orig-${id}`),
+      imageCropUri: null,
+      detection: null,
+      classification: {
+        recommendation: 'vermifugar' as const,
+        confidence: 0.9,
+        rawClass: 'deworm',
+      },
+      animalId: `BR-${id}`,
+      species: 'ovino' as const,
+      vetScore: null,
+      notes: '',
+      ownerId,
+    });
+
+    const a1 = await HistoryRepo.save(makeNew('u-1', null, 12345));
+    const a2 = await HistoryRepo.save(makeNew('u-2', null, 20000));
+    const a3 = await HistoryRepo.save(makeNew('u-3', null, 30000));
+
+    await ensureOwner('account-A');
+    await propertyRepo.save({
+      id: 'p-a',
+      name: 'Fazenda A',
+      state: null,
+      city: null,
+      isDefault: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+    await requeueAllPending();
+
+    expect((await HistoryRepo.list()).map((r) => r.id).sort()).toEqual(['u-1', 'u-2', 'u-3']);
+    expect((await HistoryRepo.list()).every((r) => r.ownerId === 'account-A')).toBe(true);
+    expect(await analysisSync.pendingCount()).toBe(3);
+
+    // Logout: clears management records and outboxes, but preserves analyses and photos
+    await clearManagementData();
+    expect(await propertyRepo.list()).toEqual([]);
+    expect(await analysisSync.pendingCount()).toBe(0);
+    expect((await HistoryRepo.list()).map((r) => r.id).sort()).toEqual(['u-1', 'u-2', 'u-3']);
+    expect((await HistoryRepo.list()).every((r) => r.ownerId === 'account-A')).toBe(true);
+    expect(new fakeFs.File(a1.imageOriginalUri!).exists).toBe(true);
+    expect(new fakeFs.File(a2.imageOriginalUri!).exists).toBe(true);
+    expect(new fakeFs.File(a3.imageOriginalUri!).exists).toBe(true);
+
+    // Same account signs back in: createdAt stays intact and pending analyses are requeued
+    await ensureOwner('account-A');
+    await requeueAllPending();
+    expect((await HistoryRepo.getById('u-1'))?.createdAt).toBe(12345);
+    expect(await analysisSync.pendingCount()).toBe(3);
+
+    // Logout again, add an unowned analysis offline, then switch to account-B
+    await clearManagementData();
+    const unownedWhileOut = await HistoryRepo.save(makeNew('unowned-later', null));
+
+    await ensureOwner('account-B');
+    const afterSwitch = await HistoryRepo.list();
+    expect(afterSwitch.map((r) => r.id)).toEqual(['unowned-later']);
+    expect(afterSwitch[0].ownerId).toBe('account-B');
+    expect(new fakeFs.File(a1.imageOriginalUri!).exists).toBe(false);
+    expect(new fakeFs.File(unownedWhileOut.imageOriginalUri!).exists).toBe(true);
   });
 });

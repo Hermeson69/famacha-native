@@ -1,7 +1,14 @@
 import type { SyncRunSummary, SyncTrigger } from 'tempest-react-native-sdk/offline';
 import { createStore } from 'tempest-react-native-sdk/store';
 
-import { countSyncAttention, flushAll } from '../sync';
+import { useHistoryStore } from '@/features/history/historyStore';
+import { downloadMissingPhotos } from '@/features/history/sync/photoDownload';
+import {
+  registerHistorySyncRequester,
+  registerVerminoseReload,
+} from '@/features/history/sync/requestSync';
+
+import { countSyncAttention, flushAll, isSyncCurrent } from '../sync';
 import { allRecordStores } from './recordStores';
 
 export type SyncPhase = 'idle' | 'syncing' | 'offline' | 'error';
@@ -37,11 +44,30 @@ function mergeSummaries(first: SyncRunSummary, second: SyncRunSummary): SyncRunS
 }
 
 async function reloadLoadedStores(): Promise<void> {
-  await Promise.all(
-    allRecordStores()
+  const historyState = useHistoryStore.getState();
+  await Promise.all([
+    ...allRecordStores()
       .filter((store) => store.getState().status === 'ready')
-      .map((store) => store.getState().load())
-  );
+      .map((store) => store.getState().load()),
+    ...(historyState.status === 'ready' ? [historyState.reload()] : []),
+  ]);
+}
+
+function triggerPhotoDownload(expectedGeneration: number): void {
+  void downloadMissingPhotos(
+    () => expectedGeneration === syncGeneration && isSyncCurrent()
+  )
+    .then((downloaded) => {
+      if (
+        downloaded &&
+        expectedGeneration === syncGeneration &&
+        useHistoryStore.getState().status === 'ready'
+      ) {
+        return useHistoryStore.getState().reload();
+      }
+      return undefined;
+    })
+    .catch(() => undefined);
 }
 
 /** Coordinates management sync runs, pending/rejected counts, and store reloads. */
@@ -100,6 +126,7 @@ export const useSyncStore = createStore<SyncState>((set, get) => ({
 
       if (summary.failed > 0) {
         set({ phase: 'error', ...counts, lastAttemptAt: Date.now() });
+        triggerPhotoDownload(myGeneration);
         return summary;
       }
 
@@ -109,6 +136,7 @@ export const useSyncStore = createStore<SyncState>((set, get) => ({
         lastSyncedAt: Date.now(),
         lastAttemptAt: Date.now(),
       });
+      triggerPhotoDownload(myGeneration);
       return summary;
     } catch {
       if (myGeneration !== syncGeneration) return null;
@@ -138,3 +166,10 @@ export const useSyncStore = createStore<SyncState>((set, get) => ({
     });
   },
 }));
+
+registerHistorySyncRequester(() => {
+  void useSyncStore.getState().refreshPending().catch(() => undefined);
+  void useSyncStore.getState().flush('after-mutation');
+});
+
+registerVerminoseReload(() => reloadLoadedStores());

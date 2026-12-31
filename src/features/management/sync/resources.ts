@@ -1,3 +1,6 @@
+import { analysisRecordRepo, HistoryRepo } from '@/features/history/storage/historyRepo';
+import { analysisSync } from '@/features/history/sync/analysisSync';
+
 import {
   animalFromSchema,
   animalToSchema,
@@ -104,12 +107,23 @@ export const verminoseSync: ResourceSync<VerminoseEventRecord> = createResourceS
   repo: verminoseRepo,
   toSchema: verminoseToSchema,
   fromSchema: verminoseFromSchema,
+  async assertReady(record) {
+    if (!record.analysisId) return;
+    const localAnalysis = await HistoryRepo.getById(record.analysisId);
+    if (localAnalysis && localAnalysis.syncedAt === undefined) {
+      throw new Error(
+        `Verminose "${record.id}" is waiting for analysis "${record.analysisId}" to sync.`
+      );
+    }
+  },
   mergeLocal: (remote, local) => ({
     ...remote,
     localAnalysisId: local.localAnalysisId,
   }),
   isCurrent: checkCurrent,
 });
+
+export { analysisSync };
 
 export const weightEventSync: ResourceSync<WeightDevelopmentEventRecord> = createResourceSync({
   resource: 'weightEvents',
@@ -158,6 +172,7 @@ export const orderedManagementSyncs: readonly {
   { name: 'batches', repo: batchRepo as RecordRepo<SyncedRecord>, sync: batchSync as ResourceSync<SyncedRecord> },
   { name: 'medicines', repo: medicineRepo as RecordRepo<SyncedRecord>, sync: medicineSync as ResourceSync<SyncedRecord> },
   { name: 'animals', repo: animalRepo as RecordRepo<SyncedRecord>, sync: animalSync as ResourceSync<SyncedRecord> },
+  { name: 'analyses', repo: analysisRecordRepo as RecordRepo<SyncedRecord>, sync: analysisSync as ResourceSync<SyncedRecord> },
   { name: 'verminoses', repo: verminoseRepo as RecordRepo<SyncedRecord>, sync: verminoseSync as ResourceSync<SyncedRecord> },
   { name: 'weightEvents', repo: weightEventRepo as RecordRepo<SyncedRecord>, sync: weightEventSync as ResourceSync<SyncedRecord> },
   {
