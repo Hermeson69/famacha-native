@@ -15,9 +15,10 @@ export interface UseRecordFormOptions<
   initialDraft: TDraft;
   fieldOrder: readonly TField[];
   validate: (draft: TDraft) => FormErrors<TField>;
+  checkBeforeSave?: () => string | null;
   getFreshRecord: (id: string) => TRecord | null;
   buildRecord: (draft: TDraft, base: TRecord | null) => TRecord;
-  saveRecord: (record: TRecord) => Promise<TRecord>;
+  saveRecord: (record: TRecord, draft: TDraft) => Promise<TRecord>;
   onSaved: () => void;
   onValidationError?: (firstField: TField) => void;
   onAccountMismatch?: () => void;
@@ -54,6 +55,7 @@ export function useRecordForm<
   initialDraft,
   fieldOrder,
   validate,
+  checkBeforeSave,
   getFreshRecord,
   buildRecord,
   saveRecord,
@@ -124,6 +126,12 @@ export function useRecordForm<
       return;
     }
 
+    const precheckError = checkBeforeSave?.();
+    if (precheckError) {
+      setSubmitError(precheckError);
+      return;
+    }
+
     let base: TRecord | null = null;
     if (recordId) {
       base = getFreshRecord(recordId);
@@ -138,7 +146,7 @@ export function useRecordForm<
     setSubmitError(null);
     try {
       const recordToSave = buildRecord(draft, base);
-      await saveRecord(recordToSave);
+      await saveRecord(recordToSave, draft);
       onSaved();
     } catch {
       setSubmitError(MANAGEMENT_TEXTS.form.saveError);
@@ -148,6 +156,7 @@ export function useRecordForm<
     }
   }, [
     buildRecord,
+    checkBeforeSave,
     draft,
     fieldOrder,
     getFreshRecord,
