@@ -376,7 +376,7 @@ describe('ProfileScreen', () => {
     await fireEvent.press(await screen.findByText('Sair da conta'));
     expect(
       await screen.findByText(
-        'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui. 1 alteração da Gestão ainda não foi enviada e será perdida.'
+        'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui. 1 alteração ainda não foi enviada. O que for da Gestão será perdido.'
       )
     ).toBeOnTheScreen();
 
@@ -395,7 +395,7 @@ describe('ProfileScreen', () => {
     await fireEvent.press(await screen.findByText('Sair da conta'));
     expect(
       await screen.findByText(
-        'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui. 2 alterações da Gestão ainda não foram enviadas e serão perdidas.'
+        'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui. 2 alterações ainda não foram enviadas. O que for da Gestão será perdido.'
       )
     ).toBeOnTheScreen();
   });
@@ -503,7 +503,7 @@ describe('ProfileScreen', () => {
     await fireEvent.press(await screen.findByText('Sair da conta'));
     expect(
       await screen.findByText(
-        'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui. 2 alterações da Gestão ainda não foram enviadas e serão perdidas.'
+        'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui. 2 alterações ainda não foram enviadas. O que for da Gestão será perdido.'
       )
     ).toBeOnTheScreen();
   });
