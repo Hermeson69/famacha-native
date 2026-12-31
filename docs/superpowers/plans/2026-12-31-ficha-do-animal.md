@@ -98,8 +98,8 @@ export function animalLinkView(input: {
 - Movimentação: chave "Atualizar a situação do animal para …" só aparece com motivo escolhido; ligada em registro novo, desligada ao editar. Grava a movimentação e depois o animal, lido da loja nesse momento, por `animalAfterMovement`. O id da movimentação nova é gerado uma vez por formulário aberto, então repetir após falha regrava a mesma.
 - Vacinação: tipo de aplicação em `SegmentedControl`; rebanho ou propriedade só aparecem no tipo correspondente. Sem medicamentos, texto de ajuda do PWA.
 
-- [ ] **Teste primeiro:** pesagem nova grava os campos certos; salvar vazio mostra os erros e não grava; toque duplo grava uma vez; editar mantém id e campos do servidor; abrir pela análise que já tem verminose edita a existente; movimentação "Morte" deixa o animal com `DEAD`, com a chave desligada não mexe no animal; falha ao salvar o animal seguida de nova tentativa deixa uma só movimentação; animal excluído durante a edição mostra a mensagem e não grava; `/management/animal/x/toString` mostra "não encontrado".
-- [ ] Implementar. Rodar `npx jest src/features/management/__tests__ --maxWorkers=2`.
+- [x] **Teste primeiro:** pesagem nova grava os campos certos; salvar vazio mostra os erros e não grava; toque duplo grava uma vez; editar mantém id e campos do servidor; abrir pela análise que já tem verminose edita a existente; movimentação "Morte" deixa o animal com `DEAD`, com a chave desligada não mexe no animal; falha ao salvar o animal seguida de nova tentativa deixa uma só movimentação; animal excluído durante a edição mostra a mensagem e não grava; `/management/animal/x/toString` mostra "não encontrado".
+- [x] Implementar. Rodar `npx jest src/features/management/__tests__ --maxWorkers=2`.
 
 ### Tarefa 4: a ficha
 
@@ -112,8 +112,8 @@ export function animalLinkView(input: {
 - Análise ligada: data, recomendação e grau em texto; tocar abre a análise; ação "Registrar verminose" ou "Ver verminose". A ficha chama `useHistoryStore.load()`; se a leitura falhar, a seção mostra uma linha com "Tentar de novo".
 - Sem conta, volta para a Gestão; carregando, erro e animal inexistente como no `RecordFormScreen`.
 
-- [ ] **Teste primeiro:** mostra dados e eventos do animal e não os de outro; vacinação do rebanho aparece como "Rebanho inteiro (…)" e, ao excluir, avisa que vale para todos; "Adicionar" e tocar na linha abrem a rota certa; 6 pesagens mostram 5 e "Ver todas (6)"; análise com verminose mostra "Ver verminose"; animal inexistente mostra o aviso; excluir volta para a lista; tocar em um animal na lista abre a ficha e em um lote abre o formulário.
-- [ ] Implementar. Rodar `npx jest src/features/management/__tests__ --maxWorkers=2`.
+- [x] **Teste primeiro:** mostra dados e eventos do animal e não os de outro; vacinação do rebanho aparece como "Rebanho inteiro (…)" e, ao excluir, avisa que vale para todos; "Adicionar" e tocar na linha abrem a rota certa; 6 pesagens mostram 5 e "Ver todas (6)"; análise com verminose mostra "Ver verminose"; animal inexistente mostra o aviso; excluir volta para a lista; tocar em um animal na lista abre a ficha e em um lote abre o formulário.
+- [x] Implementar. Rodar `npx jest src/features/management/__tests__ --maxWorkers=2`.
 
 ### Tarefa 5: ligar pelo brinco na análise
 
