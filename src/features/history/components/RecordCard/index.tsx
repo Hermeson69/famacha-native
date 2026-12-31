@@ -114,6 +114,12 @@ export function RecordCard({
             {formatDateTime(record.createdAt)}
           </ThemedText>
         </View>
+
+        {record.syncStatus === 'failed' ? (
+          <ThemedText style={styles.syncFailedText}>
+            {HISTORY_TEXTS.syncFailedLabel}
+          </ThemedText>
+        ) : null}
       </View>
 
       {selectable ? (

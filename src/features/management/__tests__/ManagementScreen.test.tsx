@@ -855,6 +855,8 @@ describe('ManagementScreen', () => {
       species: 'ovino' as const,
       vetScore: null,
       notes: '',
+      syncStatus: 'pending' as const,
+      ownerId: null,
     };
     const otherAnalysis = { ...linkedAnalysis, id: 'ana-2', linkedAnimalId: 'a2' };
 

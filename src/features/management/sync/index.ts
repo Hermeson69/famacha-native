@@ -3,11 +3,13 @@ export {
   countSyncAttention,
   ensureOwner,
   flushAll,
+  isSyncCurrent,
   pendingCountAll,
   requeueAllPending,
   type SyncAttentionCounts,
 } from './coordinator';
 export {
+  analysisSync,
   animalMovementSync,
   animalSync,
   batchSync,

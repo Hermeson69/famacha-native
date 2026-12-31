@@ -47,8 +47,8 @@ export function analysisScore(analysis: AnalysisRecord): VetScore | null {
 }
 
 /**
- * Pre-filled draft for registering verminose from a local analysis.
- * Keeps `analysisId: null` because local analyses are not synced to the server.
+ * Pre-filled draft for registering verminose from an analysis.
+ * Links both `analysisId` (server FK) and `localAnalysisId` (local fallback).
  */
 export function verminoseDraftFromAnalysis(analysis: AnalysisRecord): VerminoseDraft {
   return {
@@ -57,7 +57,7 @@ export function verminoseDraftFromAnalysis(analysis: AnalysisRecord): VerminoseD
     famachaScore: analysisScore(analysis)?.toString() ?? '',
     opgExam: '',
     hairsStanding: false,
-    analysisId: null,
+    analysisId: analysis.id,
     localAnalysisId: analysis.id,
   };
 }

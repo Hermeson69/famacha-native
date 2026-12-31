@@ -17,6 +17,7 @@ const fakeFs = jest.requireActual<{
     exists: boolean;
     writeSync(content: string): void;
     text(): Promise<string>;
+    bytes(): Promise<Uint8Array>;
     delete(): void;
   };
   __resetFileSystem: () => void;
@@ -52,6 +53,10 @@ function makeNewRecord(overrides: Partial<NewAnalysisRecord> = {}): NewAnalysisR
 
 function loadStorage() {
   return jest.requireActual<typeof import('../storage')>('../storage');
+}
+
+function loadPhotos() {
+  return jest.requireActual<typeof import('../storage/photos')>('../storage/photos');
 }
 
 function loadDatabase() {
@@ -484,5 +489,222 @@ describe('HistoryRepo', () => {
     const unlinked = await HistoryRepo.update('linked-1', { linkedAnimalId: null });
     expect(unlinked?.linkedAnimalId).toBeNull();
     expect((await HistoryRepo.getById('linked-1'))?.linkedAnimalId).toBeNull();
+  });
+
+  it('defaults legacy payloads to syncStatus pending and ownerId null, and rejects invalid sync field types', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { HistoryRepo } = loadStorage();
+    const { getDatabase } = loadDatabase();
+    const db = await getDatabase();
+
+    const baseLegacy = {
+      id: 'legacy-sync',
+      createdAt: 1000,
+      updatedAt: 1000,
+      imageOriginalFile: null,
+      imageCropFile: null,
+      detection: null,
+      classification: {
+        recommendation: 'vermifugar',
+        confidence: 0.9,
+        rawClass: 'deworm',
+      },
+      animalId: 'OV-1',
+      species: 'ovino',
+      vetScore: null,
+      notes: '',
+    };
+
+    await db.runAsync(
+      'INSERT INTO analyses (id, created_at, updated_at, payload) VALUES (?, ?, ?, ?)',
+      ['legacy-sync', 1000, 1000, JSON.stringify(baseLegacy)]
+    );
+
+    const invalidSyncPayloads = [
+      { ...baseLegacy, id: 'bad-sync-status', syncStatus: 'broken' },
+      { ...baseLegacy, id: 'bad-synced-at', syncedAt: 'nope' },
+      { ...baseLegacy, id: 'bad-sync-error', syncError: 123 },
+      { ...baseLegacy, id: 'bad-owner-id', ownerId: 42 },
+      { ...baseLegacy, id: 'bad-orig-key', imageOriginalKey: 99 },
+      { ...baseLegacy, id: 'bad-crop-key', imageCropKey: null },
+    ];
+
+    for (const payload of invalidSyncPayloads) {
+      await db.runAsync(
+        'INSERT INTO analyses (id, created_at, updated_at, payload) VALUES (?, ?, ?, ?)',
+        [payload.id, payload.createdAt, payload.updatedAt, JSON.stringify(payload)]
+      );
+    }
+
+    const listed = await HistoryRepo.list();
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({
+      id: 'legacy-sync',
+      syncStatus: 'pending',
+      ownerId: null,
+    });
+    expect(warnSpy).toHaveBeenCalledTimes(invalidSyncPayloads.length);
+  });
+
+  it('update marks pending, clears syncError, always increases updatedAt, and preserves server/sync fields', async () => {
+    const { HistoryRepo, analysisRecordRepo } = loadStorage();
+    await analysisRecordRepo.save({
+      id: 'rec-synced',
+      createdAt: 1000,
+      updatedAt: 5000,
+      imageOriginalUri: null,
+      imageCropUri: null,
+      detection: null,
+      classification: {
+        recommendation: 'vermifugar',
+        confidence: 0.9,
+        rawClass: 'deworm',
+      },
+      animalId: 'OV-1',
+      species: 'ovino',
+      vetScore: null,
+      notes: 'original',
+      syncStatus: 'failed',
+      syncedAt: 4000,
+      syncError: 'Erro anterior',
+      ownerId: 'u1',
+      imageOriginalKey: 'k-orig',
+      imageCropKey: 'k-crop',
+      serverMetrics: { model: 'v2' },
+    });
+
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(2000);
+    const updated = await HistoryRepo.update('rec-synced', { notes: 'editado' });
+    nowSpy.mockRestore();
+
+    expect(updated).toMatchObject({
+      id: 'rec-synced',
+      updatedAt: 5001,
+      notes: 'editado',
+      syncStatus: 'pending',
+      syncedAt: 4000,
+      ownerId: 'u1',
+      imageOriginalKey: 'k-orig',
+      imageCropKey: 'k-crop',
+      serverMetrics: { model: 'v2' },
+    });
+    expect(updated?.syncError).toBeUndefined();
+  });
+
+  it('saveIf rejects stale updatedAt, preserves photo filenames after attachPhoto, and keeps queued writes consistent', async () => {
+    const { HistoryRepo } = loadStorage();
+    const saved = await HistoryRepo.save(
+      makeNewRecord({
+        id: 'rec-if',
+        createdAt: 1000,
+        ownerId: 'u1',
+        syncStatus: 'synced',
+        syncedAt: 1000,
+      })
+    );
+
+    const stale = await HistoryRepo.saveIf({ ...saved, notes: 'velha', updatedAt: 2000 }, 999);
+    expect(stale).toBe(false);
+
+    // Attach photo without changing updatedAt
+    const photoFile = new fakeFs.File('file:///documents/analyses/rec-if-crop.jpg');
+    photoFile.writeSync('crop-bytes');
+    expect(await HistoryRepo.attachPhoto('missing', 'crop', 'x.jpg')).toBe(false);
+    expect(await HistoryRepo.attachPhoto('rec-if', 'crop', 'rec-if-crop.jpg')).toBe(true);
+    expect((await HistoryRepo.getById('rec-if'))?.updatedAt).toBe(1000);
+
+    // Concurrent attachPhoto + saveIf + update serialize cleanly and keep the photo filename
+    const [saveIfOk, updated] = await Promise.all([
+      HistoryRepo.saveIf(
+        {
+          ...saved,
+          imageOriginalUri: 'file:///cache/should-ignore.jpg',
+          imageCropUri: null,
+          imageCropKey: 'key-crop-1',
+          updatedAt: 2000,
+        },
+        1000
+      ),
+      HistoryRepo.update('rec-if', { notes: 'concorrente' }),
+    ]);
+
+    expect(saveIfOk).toBe(true);
+    expect(updated).toMatchObject({
+      id: 'rec-if',
+      imageCropKey: 'key-crop-1',
+      imageCropUri: 'file:///documents/analyses/rec-if-crop.jpg',
+      notes: 'concorrente',
+      syncStatus: 'pending',
+    });
+    expect(updated!.updatedAt).toBeGreaterThan(2000);
+  });
+
+  it('removeForeign keeps unowned records, adoptUnowned claims them, and removeIf/clear delete rows and photos', async () => {
+    const { HistoryRepo } = loadStorage();
+
+    const makeTempPhoto = (name: string) => {
+      const f = new fakeFs.File(`file:///cache/${name}.jpg`);
+      f.writeSync(`bytes-${name}`);
+      return f.uri;
+    };
+
+    const mine = await HistoryRepo.save(
+      makeNewRecord({
+        id: 'mine',
+        ownerId: 'u1',
+        imageOriginalUri: makeTempPhoto('mine'),
+      })
+    );
+    const unowned = await HistoryRepo.save(
+      makeNewRecord({
+        id: 'unowned',
+        ownerId: null,
+        imageOriginalUri: makeTempPhoto('unowned'),
+      })
+    );
+    const foreign = await HistoryRepo.save(
+      makeNewRecord({
+        id: 'foreign',
+        ownerId: 'u2',
+        imageOriginalUri: makeTempPhoto('foreign'),
+      })
+    );
+
+    await HistoryRepo.removeForeign('u1');
+    expect((await HistoryRepo.list()).map((r) => r.id).sort()).toEqual(['mine', 'unowned']);
+    expect(new fakeFs.File(foreign.imageOriginalUri!).exists).toBe(false);
+    expect(new fakeFs.File(mine.imageOriginalUri!).exists).toBe(true);
+    expect(new fakeFs.File(unowned.imageOriginalUri!).exists).toBe(true);
+
+    await HistoryRepo.adoptUnowned('u1');
+    expect((await HistoryRepo.getById('unowned'))?.ownerId).toBe('u1');
+
+    expect(await HistoryRepo.removeIf('mine', 999999)).toBe(false);
+    expect(new fakeFs.File(mine.imageOriginalUri!).exists).toBe(true);
+    expect(await HistoryRepo.removeIf('mine', mine.updatedAt)).toBe(true);
+    expect(new fakeFs.File(mine.imageOriginalUri!).exists).toBe(false);
+
+    await HistoryRepo.clear();
+    expect(await HistoryRepo.list()).toEqual([]);
+    expect(new fakeFs.File(unowned.imageOriginalUri!).exists).toBe(false);
+  });
+
+  it('savePhotoBytes detects PNG and JPEG bytes and writes atomically via temp file', async () => {
+    const { savePhotoBytes } = loadPhotos();
+
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
+    const jpgBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+
+    const pngName = await savePhotoBytes(pngBytes, 'ana-1-original');
+    const jpgName = await savePhotoBytes(jpgBytes, 'ana-1-crop');
+
+    expect(pngName).toBe('ana-1-original.png');
+    expect(jpgName).toBe('ana-1-crop.jpg');
+    expect(
+      await new fakeFs.File('file:///documents/analyses/ana-1-original.png').bytes()
+    ).toEqual(pngBytes);
+    expect(
+      await new fakeFs.File('file:///documents/analyses/ana-1-crop.jpg').bytes()
+    ).toEqual(jpgBytes);
   });
 });

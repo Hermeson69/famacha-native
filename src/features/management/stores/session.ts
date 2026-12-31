@@ -1,3 +1,5 @@
+import { useHistoryStore } from '@/features/history/historyStore';
+
 import { clearManagementData, ensureOwner, requeueAllPending } from '../sync';
 import { useCatalogStore } from './catalogStore';
 import { loadAllRecordStores, resetAllRecordStores } from './recordStores';
@@ -41,7 +43,11 @@ export async function startManagementSession(accountId: string): Promise<void> {
     lastAccountId = accountId;
     if (myGeneration !== sessionGeneration) return false;
 
-    await Promise.all([loadAllRecordStores(), useCatalogStore.getState().load()]);
+    await Promise.all([
+      loadAllRecordStores(),
+      useCatalogStore.getState().load(),
+      useHistoryStore.getState().reload(),
+    ]);
     if (myGeneration !== sessionGeneration) return false;
 
     await requeueAllPending();
@@ -65,7 +71,12 @@ export async function endManagementSession(): Promise<void> {
   sessionGeneration += 1;
   await enqueueSessionOp(async () => {
     lastAccountId = null;
-    await clearManagementData();
-    resetStoresInMemory();
+    try {
+      await clearManagementData();
+    } finally {
+      resetStoresInMemory();
+      useHistoryStore.getState().reset();
+      await useHistoryStore.getState().load();
+    }
   });
 }

@@ -110,6 +110,8 @@ const PENDING_RECORD: AnalysisRecord = {
   species: 'ovino',
   vetScore: null,
   notes: 'Animal em observação',
+  syncStatus: 'pending',
+  ownerId: null,
 };
 
 const VALIDATED_RECORD: AnalysisRecord = {
@@ -676,5 +678,45 @@ describe('AnalysisDetailScreen', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(
       '/management/animals?earring=NOVO-7&species=ovino'
     );
+  });
+
+  it('shows sync failure reason only when syncStatus is failed and uses account-aware delete dialog text', async () => {
+    const failedRecord: AnalysisRecord = {
+      ...PENDING_RECORD,
+      id: 'rec-failed',
+      syncStatus: 'failed',
+      syncError: 'A foto não foi aceita pelo servidor.',
+    };
+    mockRepo.list.mockResolvedValue([PENDING_RECORD, failedRecord]);
+
+    // Pending record hides sync error line
+    mockSearchParams = { id: 'rec%100' };
+    const view1 = await renderDetailScreen();
+    await screen.findByDisplayValue('OV-104');
+    expect(screen.queryByText(/Não foi possível enviar esta análise/)).toBeNull();
+    await view1.unmount();
+
+    // Failed record shows plain failure reason and signed-in delete confirmation text
+    useAuthStore.setState({
+      user: { id: 'u1', email: 'ana@fazenda.com', name: 'Ana', isAdmin: false },
+      token: 'token-1',
+    });
+    useAnimalStore.setState({ records: [], status: 'ready' });
+    useHistoryStore.setState({ records: [], status: 'idle' });
+    mockSearchParams = { id: 'rec-failed' };
+    await renderDetailScreen();
+
+    expect(
+      await screen.findByText(
+        'Não foi possível enviar esta análise: A foto não foi aceita pelo servidor.'
+      )
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir análise' }));
+    expect(
+      await screen.findByText(
+        'A análise e as fotos serão apagadas deste aparelho e da sua conta. Não é possível desfazer.'
+      )
+    ).toBeOnTheScreen();
   });
 });

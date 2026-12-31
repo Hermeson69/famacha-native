@@ -141,6 +141,13 @@ class File {
       : textEncoder.encode(content).byteLength;
   }
 
+  get type() {
+    const ext = this.extension.toLowerCase();
+    if (ext === '.png') return 'image/png';
+    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+    return '';
+  }
+
   write(content) {
     const state = getState();
     const parent = dirnameUri(this.uri);
@@ -209,6 +216,32 @@ class File {
       targetUri,
       content instanceof Uint8Array ? new Uint8Array(content) : content
     );
+  }
+
+  async move(destination, options = {}) {
+    const state = getState();
+    const targetUri =
+      destination instanceof Directory
+        ? joinUris(destination.uri, this.name)
+        : destination.uri;
+
+    if (!state.files.has(this.uri)) {
+      throw new Error(`Source file does not exist: ${this.uri}`);
+    }
+    const parent = dirnameUri(targetUri);
+    if (!state.dirs.has(parent)) {
+      throw new Error(`Destination parent directory does not exist: ${parent}`);
+    }
+    if (state.files.has(targetUri) && !options.overwrite) {
+      throw new Error(`DestinationAlreadyExists: ${targetUri}`);
+    }
+    const content = state.files.get(this.uri);
+    state.files.set(
+      targetUri,
+      content instanceof Uint8Array ? new Uint8Array(content) : content
+    );
+    state.files.delete(this.uri);
+    this.uri = targetUri;
   }
 
   delete() {

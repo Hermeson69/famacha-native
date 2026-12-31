@@ -1,5 +1,14 @@
 import { type ApiError, isApiError } from 'tempest-react-native-sdk/http';
 
+export const PHOTO_REJECTION_MESSAGE = 'A foto não foi aceita pelo servidor.';
+
+/**
+ * Returns true when the server permanently rejected a photo upload (`413` or `415`).
+ */
+export function isPhotoRejection(error: unknown): error is ApiError {
+  return isApiError(error) && (error.status === 413 || error.status === 415);
+}
+
 /**
  * Returns true when the server permanently rejected a write (`422` or `404`),
  * meaning retrying the same payload will never succeed.

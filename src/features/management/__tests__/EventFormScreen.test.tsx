@@ -303,6 +303,8 @@ describe('EventFormScreen', () => {
       species: 'ovino',
       vetScore: null,
       notes: '',
+      syncStatus: 'pending',
+      ownerId: null,
     };
     const analysisFresh: AnalysisRecord = {
       ...analysisWithVerminose,

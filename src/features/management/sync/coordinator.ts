@@ -2,9 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { SyncRunSummary, SyncTrigger } from 'tempest-react-native-sdk/offline';
 
 import { useAuthStore } from '@/core/auth';
+import { HistoryRepo } from '@/features/history/storage/historyRepo';
 
 import { clearCatalogs } from '../api';
-import { orderedManagementSyncs } from './resources';
+import { analysisSync, orderedManagementSyncs } from './resources';
 
 const OWNER_KEY = 'famachapp.management.owner';
 
@@ -181,31 +182,50 @@ export async function requeueAllPending(): Promise<void> {
 }
 
 /**
- * Invalidates in-flight syncs and erases all management data: outboxes,
- * watermarks, SQLite records, cached catalogs, and owner marker.
+ * Invalidates in-flight syncs and erases management data (outboxes, watermarks,
+ * SQLite records, cached catalogs, and owner marker). For analyses, clears only
+ * the outbox and watermark so saved analyses, photos, `ownerId`, and local
+ * `createdAt` survive logout (foreign-account analyses are pruned on next login).
  */
 export async function clearManagementData(): Promise<void> {
   activeOwner = null;
   generation += 1;
+  const managementSteps = orderedManagementSyncs.filter((step) => step.name !== 'analyses');
   await Promise.all([
     ...orderedManagementSyncs.map((step) => step.sync.clear()),
-    ...orderedManagementSyncs.map((step) => step.repo.clear()),
+    ...managementSteps.map((step) => step.repo.clear()),
     clearCatalogs(),
     AsyncStorage.removeItem(OWNER_KEY),
   ]);
 }
 
 /**
- * Ensures stored management data belongs to `accountId`, wiping stale data
- * whenever the owner is absent or belongs to a different account.
+ * Ensures stored management data belongs to `accountId`:
+ * - wipes management data when owner is absent or different;
+ * - for analyses, keeps unowned (`ownerId: null`) records and adopts them to
+ *   `accountId`, deleting only foreign-owned analyses when switching accounts.
  */
 export async function ensureOwner(accountId: string): Promise<void> {
   const currentOwner = await AsyncStorage.getItem(OWNER_KEY);
   if (currentOwner === accountId) {
+    await HistoryRepo.adoptUnowned(accountId);
     activeOwner = accountId;
     return;
   }
-  await clearManagementData();
+
+  activeOwner = null;
+  generation += 1;
+
+  const managementSteps = orderedManagementSyncs.filter((step) => step.name !== 'analyses');
+  await Promise.all([
+    ...managementSteps.map((step) => step.sync.clear()),
+    ...managementSteps.map((step) => step.repo.clear()),
+    clearCatalogs(),
+    analysisSync.clear(),
+  ]);
+
+  await HistoryRepo.removeForeign(accountId);
+  await HistoryRepo.adoptUnowned(accountId);
   await AsyncStorage.setItem(OWNER_KEY, accountId);
   activeOwner = accountId;
 }

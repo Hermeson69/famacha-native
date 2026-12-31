@@ -19,11 +19,42 @@ jest.mock('../../sync', () => ({
   batchSync: {},
   medicineSync: {},
   animalSync: {},
+  analysisSync: {},
   verminoseSync: {},
   weightEventSync: {},
   clinicalOccurrenceSync: {},
   animalMovementSync: {},
   vaccineSync: {},
+  isSyncCurrent: jest.fn(() => true),
+}));
+
+const mockHistoryReload = jest.fn<() => Promise<void>>(async () => undefined);
+let mockHistoryStatus: 'idle' | 'ready' = 'idle';
+const mockDownloadMissingPhotos = jest.fn<(isCurrent: () => boolean) => Promise<boolean>>(
+  async () => false
+);
+const mockAuthState = {
+  isAuthenticated: true,
+};
+
+jest.mock('@/core/auth', () => ({
+  isApiConfigured: true,
+  useAuthStore: {
+    getState: () => mockAuthState,
+  },
+}));
+
+jest.mock('@/features/history/historyStore', () => ({
+  useHistoryStore: {
+    getState: () => ({
+      status: mockHistoryStatus,
+      reload: mockHistoryReload,
+    }),
+  },
+}));
+
+jest.mock('@/features/history/sync/photoDownload', () => ({
+  downloadMissingPhotos: (isCurrent: () => boolean) => mockDownloadMissingPhotos(isCurrent),
 }));
 
 const mockReload = jest.fn<() => Promise<void>>(async () => undefined);
@@ -59,6 +90,10 @@ describe('useSyncStore', () => {
     jest.clearAllMocks();
     mockReload.mockResolvedValue(undefined);
     mockIdleLoad.mockResolvedValue(undefined);
+    mockHistoryReload.mockResolvedValue(undefined);
+    mockHistoryStatus = 'idle';
+    mockDownloadMissingPhotos.mockResolvedValue(false);
+    mockAuthState.isAuthenticated = true;
     mockPendingCountAll.mockResolvedValue(0);
     mockCountSyncAttention.mockResolvedValue({ pending: 0, rejected: 0, overlap: 0 });
   });
@@ -215,5 +250,43 @@ describe('useSyncStore', () => {
 
     expect(useSyncStore.getState().phase).toBe('error');
     expect(useSyncStore.getState().lastSyncedAt).toBe(syncedAt);
+  });
+
+  it('reloads ready history store after flush, triggers non-blocking photo download and reloads on download, and registers history sync trigger', async () => {
+    mockHistoryStatus = 'ready';
+    mockFlushAll.mockResolvedValue(makeSummary({ succeeded: 1 }));
+
+    let resolveDownload!: (downloaded: boolean) => void;
+    mockDownloadMissingPhotos.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveDownload = resolve;
+        })
+    );
+
+    const { useSyncStore } = loadSyncStore();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { requestHistorySync } = require('@/features/history/sync/requestSync') as typeof import('@/features/history/sync/requestSync');
+
+    const flushResult = await useSyncStore.getState().flush('manual');
+    expect(flushResult?.succeeded).toBe(1);
+    expect(mockHistoryReload).toHaveBeenCalledTimes(1);
+    expect(mockDownloadMissingPhotos).toHaveBeenCalledTimes(1);
+
+    resolveDownload(true);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(mockHistoryReload).toHaveBeenCalledTimes(2);
+
+    // requestHistorySync skips when signed out, and flushes when signed in
+    mockAuthState.isAuthenticated = false;
+    requestHistorySync();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(mockFlushAll).toHaveBeenCalledTimes(1);
+
+    mockAuthState.isAuthenticated = true;
+    requestHistorySync();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(mockFlushAll).toHaveBeenCalledTimes(2);
+    expect(mockFlushAll).toHaveBeenLastCalledWith('after-mutation');
   });
 });

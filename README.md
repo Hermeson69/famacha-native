@@ -51,9 +51,10 @@ src/
 ├── features/
 │   ├── auth/             LoginScreen e validação de credenciais
 │   ├── diagnosis/        CameraScreen, ResultScreen, photoHandoff em memória
-│   ├── history/          Histórico e detalhe persistentes
+│   ├── history/          Histórico e detalhe persistentes e sincronizados com a conta
 │   │   ├── storage/      photos.ts (expo-file-system), historyRepo(.web).ts
-│   │   └── historyStore.ts store do SDK ligado ao repositório
+│   │   ├── sync/         análises e fotos (envio, mudanças e download)
+│   │   └── historyStore.ts store do SDK ligado ao repositório e à fila de envio
 │   └── <feature>/
 │       ├── screens/<Screen>/ index.tsx + styles.module.ts
 │       ├── components/
@@ -97,6 +98,6 @@ src/
 | `/camera` | Câmera ✅ (permissão, flash e captura) |
 | `/result` | Prévia e análise ✅ (modelos ONNX no aparelho, numa página web oculta; internet só para baixar os modelos na primeira vez; perfil Analista pode marcar o nível FAMACHA de 1 a 5) |
 | `/profile` | Perfil ✅ (conta, tema, tipo de usuário e sobre; sincronização e notificações pendentes) |
-| `/history`, `/result/:id` | Histórico ✅ (análises gravadas no aparelho; perfil Analista pode marcar o nível FAMACHA de 1 a 5 e exportar as análises em ZIP com planilha e imagens) |
+| `/history`, `/result/:id` | Histórico ✅ (análises e fotos sincronizadas com a conta e gravadas no aparelho; perfil Analista pode marcar o nível FAMACHA de 1 a 5 e exportar as análises em ZIP com planilha e imagens) |
 | `/management` | Gestão ✅ (listagem, busca, filtros, criação, edição e exclusão offline-first de animais, lotes, rebanhos, propriedades e medicamentos; ficha do animal com eventos e vínculo com análises pelo brinco) |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |

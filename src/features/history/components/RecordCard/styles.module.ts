@@ -125,5 +125,10 @@ export function createStyles(theme: AppTheme) {
       lineHeight: 15,
       color: theme.colors.textMuted,
     },
+    syncFailedText: {
+      fontSize: FONT_SIZES.textTiny,
+      lineHeight: 15,
+      color: theme.colors.textSecondary,
+    },
   });
 }

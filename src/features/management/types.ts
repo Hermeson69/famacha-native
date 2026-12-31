@@ -23,13 +23,14 @@ export interface ServerOwnedFields {
   createdAt: number;
 }
 
-/** All ten management resources persisted locally and synced with famacha-api. */
+/** All management and history resources persisted locally and synced with famacha-api. */
 export type ResourceName =
   | 'properties'
   | 'herds'
   | 'batches'
   | 'medicines'
   | 'animals'
+  | 'analyses'
   | 'verminoses'
   | 'weightEvents'
   | 'clinicalOccurrences'

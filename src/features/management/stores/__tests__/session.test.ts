@@ -16,11 +16,58 @@ jest.mock('../../sync', () => ({
   batchSync: {},
   medicineSync: {},
   animalSync: {},
+  analysisSync: {},
   verminoseSync: {},
   weightEventSync: {},
   clinicalOccurrenceSync: {},
   animalMovementSync: {},
   vaccineSync: {},
+  isSyncCurrent: jest.fn(() => true),
+}));
+
+const mockHistoryReset = jest.fn<() => void>();
+const mockHistoryLoad = jest.fn<() => Promise<void>>();
+const mockHistoryReload = jest.fn<() => Promise<void>>();
+let mockHistoryDb: string[] = [];
+let mockHistoryState: { status: 'idle' | 'loading' | 'ready' | 'error'; records: string[] } = {
+  status: 'idle',
+  records: [],
+};
+let mockHistoryStatusesSeen: string[] = [];
+
+function mockSetHistoryStatus(
+  status: 'idle' | 'loading' | 'ready' | 'error',
+  records = mockHistoryState.records
+) {
+  mockHistoryState = { status, records };
+  mockHistoryStatusesSeen.push(status);
+}
+
+jest.mock('@/features/history/historyStore', () => ({
+  useHistoryStore: {
+    getState: () => ({
+      get status() {
+        return mockHistoryState.status;
+      },
+      get records() {
+        return mockHistoryState.records;
+      },
+      reset: () => {
+        mockHistoryReset();
+        mockSetHistoryStatus('idle', []);
+      },
+      load: async () => {
+        await mockHistoryLoad();
+        if (mockHistoryState.status === 'ready') return;
+        mockSetHistoryStatus('loading');
+        mockSetHistoryStatus('ready', [...mockHistoryDb]);
+      },
+      reload: async () => {
+        await mockHistoryReload();
+        mockSetHistoryStatus('ready', [...mockHistoryDb]);
+      },
+    }),
+  },
 }));
 
 const mockLoadStores = jest.fn<() => Promise<void>>(async () => undefined);
@@ -73,6 +120,11 @@ describe('management session lifecycle', () => {
     mockCatalogRefresh.mockResolvedValue(undefined);
     mockRefreshPending.mockResolvedValue(undefined);
     mockFlush.mockResolvedValue(null);
+    mockHistoryLoad.mockResolvedValue(undefined);
+    mockHistoryReload.mockResolvedValue(undefined);
+    mockHistoryDb = [];
+    mockHistoryState = { status: 'idle', records: [] };
+    mockHistoryStatusesSeen = [];
   });
 
   afterEach(() => {
@@ -89,6 +141,15 @@ describe('management session lifecycle', () => {
     });
     mockResetStores.mockImplementation(() => {
       order.push('resetStores');
+    });
+    mockHistoryReset.mockImplementation(() => {
+      order.push('historyReset');
+    });
+    mockHistoryLoad.mockImplementation(async () => {
+      order.push('historyLoad');
+    });
+    mockHistoryReload.mockImplementation(async () => {
+      order.push('historyReload');
     });
     mockSyncReset.mockImplementation(() => {
       order.push('syncReset');
@@ -108,9 +169,60 @@ describe('management session lifecycle', () => {
     await startManagementSession('u2');
     expect(order.indexOf('resetStores')).toBeLessThan(order.indexOf('loadStores'));
     expect(order.indexOf('syncReset')).toBeLessThan(order.indexOf('loadStores'));
+    expect(order.indexOf('ensureOwner:u2')).toBeLessThan(order.indexOf('historyReload'));
+    expect(order.indexOf('historyReset')).toBe(-1);
 
     await endManagementSession();
-    expect(order.slice(-3)).toEqual(['clearData', 'resetStores', 'syncReset']);
+    expect(order.slice(-5)).toEqual([
+      'clearData',
+      'resetStores',
+      'syncReset',
+      'historyReset',
+      'historyLoad',
+    ]);
+  });
+
+  it('keeps ready history without passing through idle on same-account start, drops previous account records on switch, and ends ready/empty on logout (even if clear fails)', async () => {
+    const { startManagementSession, endManagementSession } = loadSession();
+
+    const dbByOwner: Record<string, string[]> = {
+      u1: ['ana-u1'],
+      u2: ['ana-u2'],
+    };
+
+    mockEnsureOwner.mockImplementation(async (accountId) => {
+      mockHistoryDb = [...(dbByOwner[accountId] ?? [])];
+    });
+
+    // Seed History as already ready for u1
+    mockHistoryDb = ['ana-u1'];
+    mockHistoryState = { status: 'ready', records: ['ana-u1'] };
+    mockHistoryStatusesSeen = [];
+
+    await startManagementSession('u1');
+    expect(mockHistoryStatusesSeen).not.toContain('idle');
+    expect(mockHistoryState).toEqual({ status: 'ready', records: ['ana-u1'] });
+
+    // Switch from u1 to u2: ends ready without u1's records and never becomes idle
+    mockHistoryStatusesSeen = [];
+    await startManagementSession('u2');
+    expect(mockHistoryStatusesSeen).not.toContain('idle');
+    expect(mockHistoryState).toEqual({ status: 'ready', records: ['ana-u2'] });
+
+    // Normal logout: preserves analyses on device and ends ready with them
+    await endManagementSession();
+    expect(mockHistoryReset).toHaveBeenCalledTimes(1);
+    expect(mockHistoryLoad).toHaveBeenCalledTimes(1);
+    expect(mockHistoryState).toEqual({ status: 'ready', records: ['ana-u2'] });
+
+    // Logout when clearManagementData fails: still calls reset followed by load in finally
+    mockHistoryDb = ['ana-u2'];
+    mockHistoryState = { status: 'ready', records: ['stale'] };
+    mockClearManagementData.mockRejectedValueOnce(new Error('wipe failed'));
+    await expect(endManagementSession()).rejects.toThrow('wipe failed');
+    expect(mockHistoryReset).toHaveBeenCalledTimes(2);
+    expect(mockHistoryLoad).toHaveBeenCalledTimes(2);
+    expect(mockHistoryState).toEqual({ status: 'ready', records: ['ana-u2'] });
   });
 
   it('does not wait for network flush(boot) when endManagementSession is called', async () => {

@@ -158,6 +158,8 @@ describe('animal removal impact', () => {
         species: 'ovino',
         vetScore: null,
         notes: '',
+        syncStatus: 'pending',
+        ownerId: null,
       },
       {
         id: 'ana2',
@@ -172,6 +174,8 @@ describe('animal removal impact', () => {
         species: 'ovino',
         vetScore: null,
         notes: '',
+        syncStatus: 'pending',
+        ownerId: null,
       },
     ];
     const verminoses: VerminoseEventRecord[] = [

@@ -4,10 +4,23 @@ import {
   type SyncTrigger,
 } from 'tempest-react-native-sdk/offline';
 
-import type { ManagedResponse, ResourceApi } from '../api';
-import type { RecordRepo } from '../storage';
+import type { ResourceApi } from '../api/resources';
+import type { RecordRepo } from '../storage/recordRepo';
 import type { ResourceName, SyncedRecord } from '../types';
-import { isAlreadyGone, isPermanentRejection, rejectionMessage } from './rejection';
+import {
+  isAlreadyGone,
+  isPermanentRejection,
+  isPhotoRejection,
+  PHOTO_REJECTION_MESSAGE,
+  rejectionMessage,
+} from './rejection';
+
+/** Minimal change-row fields required by `createResourceSync` pull/conflict handling. */
+export type RemoteChangeRow = {
+  id: string;
+  updated_at: string;
+  is_deleted: boolean;
+};
 
 export type ResourceSync<T extends SyncedRecord> = {
   enqueueSave(record: T): Promise<void>;
@@ -22,13 +35,17 @@ export type ResourceSync<T extends SyncedRecord> = {
 export type ResourceSyncConfig<
   T extends SyncedRecord,
   TUpsert,
-  TResponse extends ManagedResponse,
+  TResponse extends RemoteChangeRow,
 > = {
   resource: ResourceName;
   api: ResourceApi<TUpsert, TResponse>;
   repo: RecordRepo<T>;
   toSchema(record: T): TUpsert;
-  fromSchema(schema: TResponse): T;
+  fromSchema(schema: TResponse): T | null;
+  /** Throws to keep the outbox entry queued until dependencies are ready for PUT. */
+  assertReady?(record: T): Promise<void>;
+  /** Runs after an accepted PUT while the record stays `pending` with `syncedAt`. */
+  afterUpsert?(record: T): Promise<Partial<T>>;
   /** Keeps device-only fields when the server row replaces the local one. */
   mergeLocal?(remote: T, local: T): T;
   isCurrent(): boolean;
@@ -49,9 +66,19 @@ class SyncRoundSupersededError extends Error {
 export function createResourceSync<
   T extends SyncedRecord,
   TUpsert,
-  TResponse extends ManagedResponse,
+  TResponse extends RemoteChangeRow,
 >(config: ResourceSyncConfig<T, TUpsert, TResponse>): ResourceSync<T> {
-  const { resource, api, repo, toSchema, fromSchema, mergeLocal, isCurrent } = config;
+  const {
+    resource,
+    api,
+    repo,
+    toSchema,
+    fromSchema,
+    assertReady,
+    afterUpsert,
+    mergeLocal,
+    isCurrent,
+  } = config;
   let enqueueChain: Promise<void> = Promise.resolve();
 
   function runSerialized(work: () => Promise<void>): Promise<void> {
@@ -88,6 +115,11 @@ export function createResourceSync<
       if (!record) return;
       const sentUpdatedAt = record.updatedAt;
 
+      if (assertReady) {
+        await assertReady(record);
+        assertCurrent();
+      }
+
       try {
         await api.upsert(record.id, toSchema(record));
       } catch (error) {
@@ -107,15 +139,80 @@ export function createResourceSync<
 
       // PUT was already accepted by the server; skip only the local write if superseded.
       if (!isCurrent()) return;
-      await repo.saveIf(
+
+      if (!afterUpsert) {
+        await repo.saveIf(
+          {
+            ...record,
+            syncStatus: 'synced',
+            syncedAt: Date.now(),
+            syncError: undefined,
+          },
+          sentUpdatedAt
+        );
+        return;
+      }
+
+      const syncedAt = Date.now();
+      const stampedRecord: T = {
+        ...record,
+        syncStatus: 'pending',
+        syncedAt,
+        syncError: undefined,
+      };
+      await repo.saveIf(stampedRecord, sentUpdatedAt);
+
+      let extra: Partial<T>;
+      try {
+        extra = await afterUpsert(stampedRecord);
+      } catch (error) {
+        const permanentMessage = isPhotoRejection(error)
+          ? PHOTO_REJECTION_MESSAGE
+          : isPermanentRejection(error)
+            ? rejectionMessage(error)
+            : null;
+        if (permanentMessage === null) throw error;
+        if (!isCurrent()) return;
+        await repo.saveIf(
+          {
+            ...stampedRecord,
+            syncStatus: 'failed',
+            syncError: permanentMessage,
+          },
+          sentUpdatedAt
+        );
+        return;
+      }
+
+      if (!isCurrent()) return;
+      const wroteOriginal = await repo.saveIf(
         {
-          ...record,
+          ...stampedRecord,
+          ...extra,
           syncStatus: 'synced',
-          syncedAt: Date.now(),
+          syncedAt,
           syncError: undefined,
         },
         sentUpdatedAt
       );
+      if (wroteOriginal || Object.keys(extra).length === 0) {
+        return;
+      }
+
+      // Merge post-PUT fields onto concurrent local edits without dropping their pending state.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (!isCurrent()) return;
+        const latest = await repo.getById(record.id);
+        if (!latest) return;
+        const merged: T = {
+          ...latest,
+          ...extra,
+          ...(latest.syncedAt === undefined ? { syncedAt } : {}),
+        };
+        if (await repo.saveIf(merged, latest.updatedAt)) {
+          return;
+        }
+      }
     },
     pullPage: async (since, cursor) => {
       assertCurrent();
@@ -154,6 +251,8 @@ export function createResourceSync<
       }
 
       const parsed = fromSchema(schema);
+      if (!parsed) return;
+
       if (local !== null && local.syncStatus !== 'synced' && local.updatedAt > parsed.updatedAt) {
         return;
       }

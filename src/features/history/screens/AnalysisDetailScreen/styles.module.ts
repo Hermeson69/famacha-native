@@ -78,5 +78,10 @@ export function createStyles(theme: AppTheme) {
       lineHeight: 19,
       color: theme.colors.text,
     },
+    syncErrorText: {
+      fontSize: FONT_SIZES.textSmall,
+      lineHeight: 19,
+      color: theme.colors.textSecondary,
+    },
   });
 }
