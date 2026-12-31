@@ -60,7 +60,7 @@ export function createModelSessions<T>(config: {
 
 **Em `pageRuntime.ts`:** `loadModels(read)` passa a devolver `ModelSessions<Model>` já com o `preload` feito. `open` lê o arquivo com `readFile` a cada abertura, porque o conteúdo não fica guardado. `release` chama `session.release()`. `lowMemory` é `navigator.deviceMemory` numérico e `<= LOW_MEMORY_DEVICE_GB`; nova constante `LOW_MEMORY_DEVICE_GB = 4` em `constants.ts`, como no PWA. Sem o valor, `false`. A URL do motor é liberada em `finally`. `detect` e `classify` recebem as sessões e usam `run`; os pixels são preparados fora dele, para a nova tentativa não decodificar a imagem outra vez. Decodificação, limiares e resultado não mudam. `VisionPage.tsx` só acompanha o tipo.
 
-- [ ] Testes que falham, com `open` e `release` simulados:
+- [x] Testes que falham, com `open` e `release` simulados:
   - normal: `preload` abre `detect` e depois `classify`, com `{}`; `run` não reabre nem fecha;
   - `lowMemory: true`: `preload` abre só `detect`, com as opções econômicas; `run('classify')` fecha `detect` antes de abrir; um `run('detect')` seguinte fecha `classify` e reabre `detect`;
   - `classify` falha com `std::bad_alloc` no `preload`: termina sem erro, `detect` continua aberto e `run('classify')` funciona depois;
@@ -69,8 +69,8 @@ export function createModelSessions<T>(config: {
   - falha comum (`invalid model`): uma abertura só, erro com o nome do modelo;
   - erro no `release` não impede a próxima abertura;
   - `isAllocationFailure`: verdadeiro para as mensagens acima, falso para `boom` e `zoom`.
-- [ ] Rodar `npx jest src/features/diagnosis/vision/__tests__/modelSessions.test.ts --maxWorkers=2`: falha porque o módulo não existe.
-- [ ] Implementar; o mesmo comando passa.
+- [x] Rodar `npx jest src/features/diagnosis/vision/__tests__/modelSessions.test.ts --maxWorkers=2`: falha porque o módulo não existe.
+- [x] Implementar; o mesmo comando passa.
 
 ## Tarefa 2: abrir a foto menos vezes
 
@@ -90,9 +90,9 @@ export async function preparePhoto(uri: string): Promise<PreparedPhoto>;
 - Imagens e contextos nativos são liberados sempre, inclusive em erro.
 - `analyzePhoto`: mesma ordem de recusas (`unreadable`, `too-small`, `too-dark`). A luminância passa a ser medida em `frame.uri`, como no PWA. O recorte continua saindo da foto original, com `cropImage` e `resizeImage` como hoje.
 
-- [ ] Testes que falham em `preparePhoto.test.ts`: foto 4000×3000 vira 1280×960 com uma única abertura da URI; foto 640×480 não é ampliada; tamanho zero devolve `frame` nulo; tudo é liberado no sucesso, na falha ao abrir e na falha ao salvar.
-- [ ] Ajustar `analyzePhoto.test.ts` ao novo módulo, sem perder nenhum caso atual, e conferir que a luminância recebe a URI da foto reduzida.
-- [ ] Implementar; `npx jest src/features/diagnosis/vision --maxWorkers=2` passa.
+- [x] Testes que falham em `preparePhoto.test.ts`: foto 4000×3000 vira 1280×960 com uma única abertura da URI; foto 640×480 não é ampliada; tamanho zero devolve `frame` nulo; tudo é liberado no sucesso, na falha ao abrir e na falha ao salvar.
+- [x] Ajustar `analyzePhoto.test.ts` ao novo módulo, sem perder nenhum caso atual, e conferir que a luminância recebe a URI da foto reduzida.
+- [x] Implementar; `npx jest src/features/diagnosis/vision --maxWorkers=2` passa.
 
 ## Tarefa 3: apagar os temporários
 
@@ -108,11 +108,21 @@ export function discardTemporaryImage(uri: string): void;
 - `PhotoStep` apaga o recorte final quando ele sai de uso (salvo, pulado, descartado ou nova tentativa), pela limpeza de um `useEffect` ligado à URI do recorte. Se `savingRef.current` for verdadeiro nessa hora, não apaga: a cópia para o Histórico está em andamento. Análise que termina depois de a tela sair: apaga o recorte que chegou.
 - O PNG pequeno da medição de luz fica no cache: o SDK não devolve o caminho dele. Não contornar.
 
-- [ ] Testes que falham: `discardTemporaryImage` apaga só o que está em `/ImageManipulator/` e ignora arquivo ausente e erro ao apagar; `analyzePhoto` apaga foto reduzida e recorte cheio no sucesso, sem mucosa, foto escura e erro do motor, e nunca a foto original; na tela, o recorte é apagado depois de salvar e ao descartar, e não antes de `add` terminar.
-- [ ] Implementar; `npx jest src/features/diagnosis --maxWorkers=2` passa.
+- [x] Testes que falham: `discardTemporaryImage` apaga só o que está em `/ImageManipulator/` e ignora arquivo ausente e erro ao apagar; `analyzePhoto` apaga foto reduzida e recorte cheio no sucesso, sem mucosa, foto escura e erro do motor, e nunca a foto original; na tela, o recorte é apagado depois de salvar e ao descartar, e não antes de `add` terminar.
+- [x] Implementar; `npx jest src/features/diagnosis --maxWorkers=2` passa.
 
 ## Tarefa 4: conferência
 
-- [ ] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos.
-- [ ] `npx jest src/features/diagnosis src/features/history --maxWorkers=2` passa.
-- [ ] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.
+- [x] `npx tsc --noEmit` e `npx expo lint` sem erros nem avisos.
+- [x] `npx jest src/features/diagnosis src/features/history --maxWorkers=2` passa.
+- [x] Resumo final: arquivos alterados, resultado de cada comando e o que não foi verificado.
+
+## Tarefa 5: não encolher foto pequena (revisão do Claude)
+
+**Alterar:** `src/features/diagnosis/vision/preparePhoto.ts` e `__tests__/preparePhoto.test.ts`.
+
+O `layoutResize` do SDK encolhe à toa a foto não quadrada com o lado menor abaixo de 1280 px: 640×480 vira 480×360, e 320×240 chega ao detector com 240×180. O SDK não será alterado agora.
+
+- Não usar `layoutResize`. Escala: `Math.min(1, DETECT_MAX_SIDE / Math.max(largura, altura))`, com cada lado arredondado e no mínimo 1.
+- [x] Corrigir o teste para falhar primeiro: 640×480 fica 640×480; 320×240 fica 320×240; 1600×1200 vira 1280×960; 3000×4000 vira 960×1280; 4000×3000 continua 1280×960.
+- [x] Implementar; `npx jest src/features/diagnosis --maxWorkers=2`, `npx tsc --noEmit` e `npx expo lint` passam.
