@@ -84,22 +84,22 @@ Análises:
 - `verminoseDraftFromAnalysis` passa a preencher `analysisId` com o id da análise, além de `localAnalysisId`.
 - `downloadMissingPhotos(isCurrent)`: uma foto por vez, das análises com chave e sem arquivo; falha em uma não para as outras; para se a sessão mudou; uma execução por vez. Chama `attachPhoto` e apaga o arquivo se ela devolver `false`.
 
-- [ ] **Teste primeiro:** `PUT` antes da foto e registro `synced` com as chaves; foto com erro 503 fica na fila e a rodada seguinte envia só a foto que falta; edição durante o envio continua `pending` e as chaves são guardadas; `413` vira `failed` e sai da fila; animal ainda não enviado segura a análise e depois libera; pull não troca `createdAt` nem apaga a foto local; linha nula é ignorada; exclusão vinda da conta apaga a análise e as fotos; download para ao trocar de conta. Os testes atuais dos outros recursos passam sem alteração, salvo a lista da ordem.
-- [ ] Implementar. `npx jest src/features/management/sync src/features/history/sync src/features/management/rules --maxWorkers=2`.
+- [x] **Teste primeiro:** `PUT` antes da foto e registro `synced` com as chaves; foto com erro 503 fica na fila e a rodada seguinte envia só a foto que falta; edição durante o envio continua `pending` e as chaves são guardadas; `413` vira `failed` e sai da fila; animal ainda não enviado segura a análise e depois libera; pull não troca `createdAt` nem apaga a foto local; linha nula é ignorada; exclusão vinda da conta apaga a análise e as fotos; download para ao trocar de conta. Os testes atuais dos outros recursos passam sem alteração, salvo a lista da ordem.
+- [x] Implementar. `npx jest src/features/management/sync src/features/history/sync src/features/management/rules --maxWorkers=2`.
 
 ### Tarefa 4: conta, loja e gatilhos
 
 **Alterar:** `management/sync/coordinator.ts`, `management/stores/{session,syncStore}.ts`, `history/historyStore.ts`. **Criar:** `history/sync/requestSync.ts`. **Testes:** `coordinator.test.ts`, `session.test.ts`, `syncStore.test.ts`, `historyStore.test.ts`.
 
 - `ensureOwner(accountId)` com dono ausente ou diferente limpa a Gestão como hoje, mas para as análises: limpa fila e marca de leitura, `removeForeign(accountId)`, `adoptUnowned(accountId)`. Com o mesmo dono, só `adoptUnowned`. `requeueAllPending` põe na fila as que faltam.
-- `clearManagementData()` ao sair da conta apaga **todas** as análises, as fotos, a fila e a marca de leitura.
+- `clearManagementData()` ao sair da conta apaga a Gestão, a fila e a marca de leitura; para as análises, limpa só a fila e a marca de leitura, mantendo análises e fotos no aparelho até a API aceitar a data original (troca de conta continua limpando via `removeForeign`).
 - `useHistoryStore`: `add` grava `ownerId` da conta aberta (ou `null`); `add`, `update` e `remove` põem na fila, com ou sem conta, e pedem o envio. A fila falhar não pode derrubar o salvar: a análise já está gravada e `requeuePending` a recupera. `reload()` relê do banco e **substitui** a lista (some o que foi excluído em outro aparelho), sem perder o que mudou durante a leitura; `reset()` esvazia.
 - `requestSync.ts` guarda uma função registrada por `syncStore`, para `historyStore` não importar `syncStore` (ciclo). Só envia com conta aberta e API configurada.
 - `syncStore`: depois de cada rodada recarrega o Histórico se já carregado, e dispara `downloadMissingPhotos` sem segurar a rodada, recarregando ao terminar se baixou algo.
 - Excluir uma análise zera `analysisId` e `localAnalysisId` das verminoses que apontam para ela (senão editar a verminose daria `404`).
 
-- [ ] **Teste primeiro:** primeira entrada com 3 análises sem conta mantém e enfileira as 3; trocar da conta A para a B apaga as de A e mantém as sem dono; sair apaga tudo, inclusive fotos; `add` sem conta grava e não chama a API; erro na fila não impede o `add`; exclusão recebida some da lista já carregada; excluir análise desliga a verminose.
-- [ ] Implementar. `npx jest src/features/management src/features/history --maxWorkers=2`.
+- [x] **Teste primeiro:** primeira entrada com 3 análises sem conta mantém e enfileira as 3; trocar da conta A para a B apaga as de A e mantém as sem dono; sair apaga tudo, inclusive fotos; `add` sem conta grava e não chama a API; erro na fila não impede o `add`; exclusão recebida some da lista já carregada; excluir análise desliga a verminose.
+- [x] Implementar. `npx jest src/features/management src/features/history --maxWorkers=2`.
 
 ### Tarefa 5: telas
 
@@ -111,11 +111,12 @@ Análises:
 - `RecordCard`: só quando `failed`, o texto "Não enviada" em `textSecondary`. No detalhe, "Não foi possível enviar esta análise: <motivo>".
 - Excluir análise: com conta, "A análise e as fotos serão apagadas deste aparelho e da sua conta. Não é possível desfazer."; sem conta, o texto atual.
 
-- [ ] **Teste primeiro:** os textos de cada caso; "Sair" desabilitado enquanto conta; puxar chama o envio só com conta.
-- [ ] Implementar. `npx jest src/features/history src/features/settings --maxWorkers=2`.
+- *Decisão:* saída mantém as análises até a API aceitar a data original (`settings/data.ts` avisa "O que for da Gestão será perdido."), e o aviso do Histórico sem conta ficou para depois.
+- [x] **Teste primeiro:** os textos de cada caso; "Sair" desabilitado enquanto conta; puxar chama o envio só com conta.
+- [x] Implementar. `npx jest src/features/history src/features/settings --maxWorkers=2`.
 
 ### Tarefa 6: documentação e verificação
 
-- [ ] README: Histórico sincronizado com a conta, `history/sync/` na árvore.
+- [x] README: Histórico sincronizado com a conta, `history/sync/` na árvore.
 - [ ] `npx tsc --noEmit` e `npx expo lint` sem erros, um de cada vez.
 - [ ] Listar no fim: arquivos alterados, o que não foi verificado e qualquer desvio do plano.
