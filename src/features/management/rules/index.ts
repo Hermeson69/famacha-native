@@ -132,6 +132,7 @@ export {
 export {
   animalLabel,
   animalSpeciesName,
+  FALLBACK_SPECIE_IDS,
   joinParts,
   nameOf,
   normalizeEarring,

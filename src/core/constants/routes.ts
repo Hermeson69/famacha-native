@@ -25,9 +25,18 @@ export function resultDetail(id: string): Href {
 export type EventKind = 'verminose' | 'weight' | 'clinical' | 'vaccine' | 'movement';
 
 /** Builds the typed route for creating or editing a management record. */
-export function recordForm(kind: string, id?: string): Href {
+export function recordForm(
+  kind: string,
+  id?: string,
+  prefill?: { earring?: string; species?: string }
+): Href {
   const path = `/management/${encodeURIComponent(kind)}`;
-  return (id ? `${path}?id=${encodeURIComponent(id)}` : path) as Href;
+  const search = new URLSearchParams();
+  if (id) search.set('id', id);
+  if (prefill?.earring) search.set('earring', prefill.earring);
+  if (prefill?.species) search.set('species', prefill.species);
+  const query = search.toString();
+  return (query ? `${path}?${query}` : path) as Href;
 }
 
 /** Builds the typed route for an animal's detail sheet. */

@@ -24,6 +24,7 @@ import {
   type BatchDraft,
   batchDraftOf,
   batchFromDraft,
+  FALLBACK_SPECIE_IDS,
   type FormErrors,
   type HerdDraft,
   herdDraftOf,
@@ -229,9 +230,13 @@ function exitToManagement(kind?: ManagementKind) {
 function RecordFormContent({
   kind,
   recordId,
+  prefillEarring,
+  prefillSpecies,
 }: {
   kind: ManagementKind;
   recordId?: string;
+  prefillEarring?: string;
+  prefillSpecies?: string;
 }) {
   const config = FORM_CONFIGS[kind];
   const store = config.useStore();
@@ -247,7 +252,20 @@ function RecordFormContent({
     setFoundOnOpen(true);
   }
 
-  const initialDraft = useMemo(() => config.draftOf(record), [config, record]);
+  const initialDraft = useMemo(() => {
+    if (record || kind !== 'animals') {
+      return config.draftOf(record);
+    }
+    const specieId =
+      prefillSpecies === 'ovino' || prefillSpecies === 'caprino'
+        ? data.species.find((item) => item.code === prefillSpecies)?.id ??
+          FALLBACK_SPECIE_IDS[prefillSpecies]
+        : '';
+    return {
+      ...animalDraftOf(null, specieId),
+      ...(prefillEarring ? { earringIdentification: prefillEarring } : {}),
+    };
+  }, [config, data.species, kind, prefillEarring, prefillSpecies, record]);
   const formShellRef = useRef<FormShellHandle>(null);
 
   const handleExit = useCallback(() => {
@@ -346,10 +364,19 @@ export function RecordFormScreen() {
   const authHydrated = useAuthHydrated();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
-  const params = useLocalSearchParams<{ kind?: string | string[]; id?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    kind?: string | string[];
+    id?: string | string[];
+    earring?: string | string[];
+    species?: string | string[];
+  }>();
   const rawKind = Array.isArray(params.kind) ? params.kind[0] : params.kind;
   const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const rawEarring = Array.isArray(params.earring) ? params.earring[0] : params.earring;
+  const rawSpecies = Array.isArray(params.species) ? params.species[0] : params.species;
   const recordId = rawId && rawId.length > 0 ? rawId : undefined;
+  const prefillEarring = rawEarring && rawEarring.length > 0 ? rawEarring : undefined;
+  const prefillSpecies = rawSpecies && rawSpecies.length > 0 ? rawSpecies : undefined;
 
   useEffect(() => {
     if (authHydrated && !isAuthenticated) {
@@ -377,9 +404,11 @@ export function RecordFormScreen() {
 
   return (
     <RecordFormContent
-      key={`${rawKind}:${recordId ?? 'new'}`}
+      key={`${rawKind}:${recordId ?? 'new'}:${prefillEarring ?? ''}:${prefillSpecies ?? ''}`}
       kind={rawKind}
       recordId={recordId}
+      prefillEarring={prefillEarring}
+      prefillSpecies={prefillSpecies}
     />
   );
 }
