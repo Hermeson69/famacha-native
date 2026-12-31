@@ -811,6 +811,164 @@ describe('createResourceSync', () => {
     expect(await repo.getById('p-recovered')).not.toBeNull();
   });
 
+  it('assertReady blocks PUT while throwing and releases once ready', async () => {
+    const { createResourceSync } = loadSyncModule();
+    const { createRecordRepo } = loadStorage();
+    const { propertyFromSchema, propertyToSchema } = loadMapping();
+
+    const repo = createRecordRepo<PropertyRecord>('properties');
+    let ready = false;
+
+    const api: ResourceApi<PropertyUpsert, PropertyResponse> = {
+      upsert: jest.fn<ResourceApi<PropertyUpsert, PropertyResponse>['upsert']>(async (id) =>
+        makeServerProperty(id)
+      ),
+      remove: jest.fn(async () => undefined),
+      changes: jest.fn(async () => ({
+        items: [],
+        next_cursor: null,
+        has_more: false,
+        limit: 50,
+        server_time: '2026-01-01T00:00:00Z',
+      })),
+    };
+
+    const sync = createResourceSync({
+      resource: 'properties',
+      api,
+      repo,
+      toSchema: propertyToSchema,
+      fromSchema: propertyFromSchema,
+      assertReady: async () => {
+        if (!ready) throw new Error('Dependency not synced yet');
+      },
+      isCurrent: () => true,
+    });
+
+    const record = makeProperty({ id: 'p-wait' });
+    await repo.save(record);
+    await sync.enqueueSave(record);
+
+    const first = await sync.flush('manual');
+    expect(first.failed).toBe(1);
+    expect(api.upsert).not.toHaveBeenCalled();
+    expect(await sync.pendingCount()).toBe(1);
+
+    ready = true;
+    const second = await sync.flush('manual');
+    expect(second.succeeded).toBe(1);
+    expect(api.upsert).toHaveBeenCalledTimes(1);
+    expect(await sync.pendingCount()).toBe(0);
+    expect((await repo.getById('p-wait'))?.syncStatus).toBe('synced');
+  });
+
+  it('afterUpsert stamps syncedAt while pending, keeps transient failure queued, merges patch, and marks 413 as failed', async () => {
+    const { createResourceSync } = loadSyncModule();
+    const { createRecordRepo } = loadStorage();
+    const { propertyFromSchema, propertyToSchema } = loadMapping();
+
+    const repo = createRecordRepo<PropertyRecord>('properties');
+    const api: ResourceApi<PropertyUpsert, PropertyResponse> = {
+      upsert: jest.fn<ResourceApi<PropertyUpsert, PropertyResponse>['upsert']>(async (id) =>
+        makeServerProperty(id)
+      ),
+      remove: jest.fn(async () => undefined),
+      changes: jest.fn(async () => ({
+        items: [],
+        next_cursor: null,
+        has_more: false,
+        limit: 50,
+        server_time: '2026-01-01T00:00:00Z',
+      })),
+    };
+
+    const afterUpsert = jest.fn<() => Promise<Partial<PropertyRecord>>>();
+
+    const sync = createResourceSync({
+      resource: 'properties',
+      api,
+      repo,
+      toSchema: propertyToSchema,
+      fromSchema: propertyFromSchema,
+      afterUpsert,
+      isCurrent: () => true,
+    });
+
+    const rec503 = makeProperty({ id: 'p-503', updatedAt: 1000 });
+    await repo.save(rec503);
+    await sync.enqueueSave(rec503);
+
+    afterUpsert.mockImplementationOnce(async () => {
+      const duringHook = await repo.getById('p-503');
+      expect(duringHook?.syncStatus).toBe('pending');
+      expect(duringHook?.syncedAt).toEqual(expect.any(Number));
+      throw new TempestApiError({ status: 503, detail: 'Service unavailable' });
+    });
+
+    const transient = await sync.flush('manual');
+    expect(transient.failed).toBe(1);
+    expect(await sync.pendingCount()).toBe(1);
+    expect((await repo.getById('p-503'))?.syncStatus).toBe('pending');
+
+    afterUpsert.mockResolvedValueOnce({ city: 'Corumbá' });
+    const recovered = await sync.flush('manual');
+    expect(recovered.succeeded).toBe(1);
+    expect(await sync.pendingCount()).toBe(0);
+    expect(await repo.getById('p-503')).toMatchObject({
+      city: 'Corumbá',
+      syncStatus: 'synced',
+    });
+
+    const rec413 = makeProperty({ id: 'p-413', updatedAt: 2000 });
+    await repo.save(rec413);
+    await sync.enqueueSave(rec413);
+    afterUpsert.mockRejectedValueOnce(new TempestApiError({ status: 413, detail: 'Payload too large' }));
+
+    const rejected = await sync.flush('manual');
+    expect(rejected.succeeded).toBe(1);
+    expect(await sync.pendingCount()).toBe(0);
+    expect(await repo.getById('p-413')).toMatchObject({
+      syncStatus: 'failed',
+      syncError: 'A foto não foi aceita pelo servidor.',
+    });
+  });
+
+  it('ignores pull items where fromSchema returns null without stopping the round', async () => {
+    const { createResourceSync } = loadSyncModule();
+    const { createRecordRepo } = loadStorage();
+    const { propertyFromSchema, propertyToSchema } = loadMapping();
+
+    const repo = createRecordRepo<PropertyRecord>('properties');
+    const api: ResourceApi<PropertyUpsert, PropertyResponse> = {
+      upsert: jest.fn<ResourceApi<PropertyUpsert, PropertyResponse>['upsert']>(async (id) =>
+        makeServerProperty(id)
+      ),
+      remove: jest.fn(async () => undefined),
+      changes: jest.fn(async () => ({
+        items: [
+          makeServerProperty('p-skip', { name: 'SKIP' }),
+          makeServerProperty('p-keep', { name: 'KEEP' }),
+        ],
+        next_cursor: null,
+        has_more: false,
+        limit: 50,
+        server_time: '2026-01-02T00:00:00Z',
+      })),
+    };
+
+    const sync = createResourceSync({
+      resource: 'properties',
+      api,
+      repo,
+      toSchema: propertyToSchema,
+      fromSchema: (schema) => (schema.name === 'SKIP' ? null : propertyFromSchema(schema)),
+      isCurrent: () => true,
+    });
+
+    await sync.flush('manual');
+    expect((await repo.list()).map((r) => r.id)).toEqual(['p-keep']);
+  });
+
   it('clear awaits clearOutbox before calling resetWatermark', async () => {
     const order: string[] = [];
     let resolveClearOutbox!: () => void;
