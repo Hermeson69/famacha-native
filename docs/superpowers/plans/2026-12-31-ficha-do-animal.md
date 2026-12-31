@@ -127,11 +127,11 @@ export function animalLinkView(input: {
   - `linked-elsewhere`: texto do PWA e "Desfazer".
 - A ligação só é gravada ao salvar a análise e nunca impede de salvar. Mudar só a ligação habilita o "Salvar" do `MetadataForm`.
 
-- [ ] **Teste primeiro:** análise nova com brinco de um animal grava `linkedAnimalId`; "Desfazer" grava `null`; dois animais com o brinco e nenhuma escolha grava `null` e salva; escolher um grava o id dele; sem conta o painel não aparece e editar a espécie mantém a ligação; trocar o brinco sem conta grava `null`; análise antiga oferece "Ligar a …"; cadastrar pelo painel abre o formulário preenchido.
-- [ ] Implementar. Rodar `npx jest src/features/management src/features/history src/features/diagnosis --maxWorkers=2`.
+- [x] **Teste primeiro:** análise nova com brinco de um animal grava `linkedAnimalId`; "Desfazer" grava `null`; dois animais com o brinco e nenhuma escolha grava `null` e salva; escolher um grava o id dele; sem conta o painel não aparece e editar a espécie mantém a ligação; trocar o brinco sem conta grava `null`; análise antiga oferece "Ligar a …"; cadastrar pelo painel abre o formulário preenchido.
+- [x] Implementar. Rodar `npx jest src/features/management src/features/history src/features/diagnosis --maxWorkers=2`.
 
 ### Tarefa 6: documentação e verificação
 
-- [ ] README: rotas novas e a linha de `/management` sem "ficha do animal pendente".
-- [ ] `npx tsc --noEmit` e `npx expo lint` sem erros, um de cada vez.
-- [ ] Listar no fim: arquivos alterados, o que não foi verificado (aparelho, chamadas reais à API) e qualquer desvio do plano.
+- [x] README: rotas novas e a linha de `/management` sem "ficha do animal pendente".
+- [x] `npx tsc --noEmit` e `npx expo lint` sem erros, um de cada vez.
+- [x] Listar no fim: arquivos alterados, o que não foi verificado (aparelho, chamadas reais à API) e qualquer desvio do plano.

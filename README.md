@@ -37,6 +37,11 @@ src/
 │   ├── camera.tsx        câmera em tela cheia (CameraPreview + PermissionPage)
 │   ├── result.tsx        prévia, análise e gravação das fotos
 │   ├── result/[id].tsx   detalhe de uma análise salva no histórico
+│   ├── management/
+│   │   ├── [kind].tsx               cadastro e edição de registros da Gestão
+│   │   └── animal/[id]/
+│   │       ├── index.tsx            ficha do animal (dados, análises ligadas e eventos)
+│   │       └── [event].tsx          registro e edição de eventos do animal
 │   └── (tabs)/           Home, Histórico, Gestão, Perfil
 ├── core/
 │   ├── auth/             sessão com a `famacha-api` (`createTempestAuth`), conta e erros PT-BR
@@ -93,5 +98,5 @@ src/
 | `/result` | Prévia e análise ✅ (modelos ONNX no aparelho, numa página web oculta; internet só para baixar os modelos na primeira vez; perfil Analista pode marcar o nível FAMACHA de 1 a 5) |
 | `/profile` | Perfil ✅ (conta, tema, tipo de usuário e sobre; sincronização e notificações pendentes) |
 | `/history`, `/result/:id` | Histórico ✅ (análises gravadas no aparelho; perfil Analista pode marcar o nível FAMACHA de 1 a 5 e exportar as análises em ZIP com planilha e imagens) |
-| `/management` | Gestão ✅ (listagem, busca, filtros, criação, edição e exclusão offline-first de animais, lotes, rebanhos, propriedades e medicamentos; ficha do animal pendente) |
+| `/management` | Gestão ✅ (listagem, busca, filtros, criação, edição e exclusão offline-first de animais, lotes, rebanhos, propriedades e medicamentos; ficha do animal com eventos e vínculo com análises pelo brinco) |
 | 404 / erros de tela | `+not-found` e `ErrorPage` ✅ |
