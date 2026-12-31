@@ -20,7 +20,7 @@
 
 ## Contrato da API
 
-- `PUT /api/analyses/{id}`: `animal_id`, `linked_animal_id`, `species`, `vet_score`, `notes`, `recommendation`, `confidence`, `detection {box {x,y,width,height}, label, confidence}`, `classification {recommendation, raw_class, confidence, famacha_score}`, `image_original_key`, `image_crop_key`, `metrics`. **Substitui o registro inteiro:** campo omitido vira nulo.
+- `PUT /api/analyses/{id}`: `animal_id`, `linked_animal_id`, `species`, `vet_score`, `notes`, `recommendation`, `confidence`, `detection {box {x,y,width,height}, label, confidence}`, `classification {recommendation, raw_class, confidence, famacha_score}`, `image_original_key`, `image_crop_key`, `metrics`. **Substitui o registro inteiro:** campo omitido vira nulo. `animal_id` e `notes` são texto obrigatoriamente (vazio é `""`; `null` dá `422`).
 - `POST /api/analyses/{id}/images`: multipart com `original` e/ou `crop` (JPEG ou PNG); responde `image_original_key` e `image_crop_key` (nulo na parte não enviada). `413` arquivo grande demais, `415` tipo inválido.
 - `GET /api/analyses/{id}/images/original|crop`: a foto. `DELETE /api/analyses/{id}`.
 - `GET /api/analyses/changes`: igual aos outros recursos. A linha traz também `created_at`, `updated_at`, `is_deleted`.
@@ -52,8 +52,8 @@
 - `photos.ts`: `savePhotoBytes(bytes: Uint8Array, name: string): Promise<string>`, que grava num arquivo temporário e só então move; extensão `png` se os bytes começam com `89 50 4E 47`, senão `jpg`.
 - A versão web cumpre a mesma interface em memória.
 
-- [ ] **Teste primeiro:** linha antiga lida como `pending` e sem dono; `update` marca `pending`, limpa o erro e sempre aumenta `updatedAt`; `saveIf` com `updatedAt` velho devolve `false`; `saveIf` depois de `attachPhoto` mantém a foto; `removeForeign` mantém as sem dono; `clear` apaga linhas e fotos.
-- [ ] Implementar. `npx jest src/features/history --maxWorkers=2`.
+- [x] **Teste primeiro:** linha antiga lida como `pending` e sem dono; `update` marca `pending`, limpa o erro e sempre aumenta `updatedAt`; `saveIf` com `updatedAt` velho devolve `false`; `saveIf` depois de `attachPhoto` mantém a foto; `removeForeign` mantém as sem dono; `clear` apaga linhas e fotos.
+- [x] Implementar. `npx jest src/features/history --maxWorkers=2`.
 
 ### Tarefa 2: tradução para a API
 
@@ -63,8 +63,8 @@
 - `analysisFromSchema(schema): AnalysisRecord | null`: sem `classification`, monta com `recommendation` e `confidence` (`rawClass: ''`); sem eles, ou com espécie desconhecida, devolve `null`. Fotos nulas, `syncStatus: 'synced'`, `ownerId: schema.user_id`.
 - `analysisApi`: `createResourceApi('/api/analyses')` mais `uploadPhotos(id, {original?, crop?}: uris)` com `FormData` e `File` do `expo-file-system`, por `auth.api.upload`; e `downloadPhoto(id, slot): Promise<Uint8Array>` por `auth.api.arrayBuffer`.
 
-- [ ] **Teste primeiro:** ida e volta de uma análise completa; `metrics` e chaves recebidos voltam iguais no envio; nota e `famacha_score` nulos; linha sem classificação reconstruída ou `null`; envio só da parte `crop` quando só ela falta.
-- [ ] Implementar. `npx jest src/features/history/sync --maxWorkers=2`.
+- [x] **Teste primeiro:** ida e volta de uma análise completa; `metrics` e chaves recebidos voltam iguais no envio; `vet_score` e `famacha_score` nulos; observação vazia vai como `""`, nunca `null`; linha sem classificação reconstruída ou `null`; envio só da parte `crop` quando só ela falta.
+- [x] Implementar. `npx jest src/features/history/sync --maxWorkers=2`.
 
 ### Tarefa 3: envio e recebimento
 
