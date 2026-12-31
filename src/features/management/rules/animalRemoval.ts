@@ -1,3 +1,5 @@
+import type { AnalysisRecord } from '@/features/history/types';
+
 import type {
   AnimalMovementRecord,
   ClinicalOccurrenceRecord,
@@ -6,8 +8,9 @@ import type {
   WeightDevelopmentEventRecord,
 } from '../types';
 
-/** Events removed alongside an animal; local analyses are unlinked from animals here. */
+/** Events removed alongside an animal and local analyses unlinked from it. */
 export interface AnimalRemovalImpact {
+  analyses: AnalysisRecord[];
   verminoses: VerminoseEventRecord[];
   weightEvents: WeightDevelopmentEventRecord[];
   clinicalOccurrences: ClinicalOccurrenceRecord[];
@@ -26,7 +29,7 @@ function counted(count: number, one: string, many: string): string | null {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** Collects every event belonging to `animalId` that will be deleted with it. */
+/** Collects every event belonging to `animalId` and analyses linked to it. */
 export function animalRemovalImpact(
   animalId: string,
   rows: AnimalRemovalRows
@@ -35,6 +38,7 @@ export function animalRemovalImpact(
     list.filter((row) => row.animalId === animalId);
 
   return {
+    analyses: rows.analyses.filter((analysis) => analysis.linkedAnimalId === animalId),
     verminoses: own(rows.verminoses),
     weightEvents: own(rows.weightEvents),
     clinicalOccurrences: own(rows.clinicalOccurrences),
@@ -53,8 +57,19 @@ export function animalRemovalDetail(impact: AnimalRemovalImpact): string {
     counted(impact.vaccines.length, 'vacinação individual', 'vacinações individuais'),
   ].filter(Boolean);
 
+  const analysesNote = counted(
+    impact.analyses.length,
+    'análise ligada perderá o vínculo (continua no Histórico).',
+    'análises ligadas perderão o vínculo (continuam no Histórico).'
+  );
+
+  const parts: string[] = [];
   if (events.length > 0) {
-    return `Também serão excluídos: ${events.join(', ')}. Esta ação não pode ser desfeita.`;
+    parts.push(`Também serão excluídos: ${events.join(', ')}.`);
   }
-  return 'Esta ação não pode ser desfeita.';
+  if (analysesNote) {
+    parts.push(analysesNote);
+  }
+  parts.push('Esta ação não pode ser desfeita.');
+  return parts.join(' ');
 }

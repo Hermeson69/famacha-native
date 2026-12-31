@@ -58,6 +58,9 @@ jest.mock('expo-router', () => ({
 }));
 
 const { useAuthStore } = jest.requireActual<typeof import('@/core/auth')>('@/core/auth');
+const { useHistoryStore } = jest.requireActual<
+  typeof import('@/features/history/historyStore')
+>('@/features/history/historyStore');
 const {
   useAnimalMovementStore,
   useAnimalStore,
@@ -129,6 +132,7 @@ describe('ManagementScreen', () => {
     useVaccineStore.getState().reset();
     useCatalogStore.getState().reset();
     useSyncStore.getState().reset();
+    useHistoryStore.setState({ records: [], status: 'ready' });
   });
 
   afterEach(() => {
@@ -794,6 +798,79 @@ describe('ManagementScreen', () => {
         'vaccine:vac1',
         'animal:a1',
       ]);
+    });
+  });
+
+  it('unlinks linked analyses without deleting them when an animal is removed', async () => {
+    setAuthState(ACCOUNT);
+    setAllStoresReady();
+
+    const animal: AnimalRecord = {
+      id: 'a1',
+      specieId: 's1',
+      name: 'Mimosa',
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    useAnimalStore.setState({ records: [animal], status: 'ready' });
+
+    const linkedAnalysis = {
+      id: 'ana-1',
+      createdAt: 1000,
+      updatedAt: 1000,
+      imageOriginalUri: null,
+      imageCropUri: null,
+      detection: null,
+      classification: {
+        recommendation: 'vermifugar' as const,
+        confidence: 0.9,
+        rawClass: 'deworm',
+      },
+      animalId: 'BR-1',
+      linkedAnimalId: 'a1',
+      species: 'ovino' as const,
+      vetScore: null,
+      notes: '',
+    };
+    const otherAnalysis = { ...linkedAnalysis, id: 'ana-2', linkedAnimalId: 'a2' };
+
+    // Confirmation uses already-loaded analyses from the store
+    useHistoryStore.setState({ records: [linkedAnalysis], status: 'idle' });
+    const loadSpy = jest
+      .spyOn(useHistoryStore.getState(), 'load')
+      .mockImplementation(async () => {
+        useHistoryStore.setState({
+          records: [linkedAnalysis, otherAnalysis],
+          status: 'ready',
+        });
+      });
+    const updateAnalysisSpy = jest
+      .spyOn(useHistoryStore.getState(), 'update')
+      .mockImplementation(async () => null);
+    const removeAnalysisSpy = jest
+      .spyOn(useHistoryStore.getState(), 'remove')
+      .mockImplementation(async () => undefined);
+    const removeAnimalSpy = jest
+      .spyOn(useAnimalStore.getState(), 'remove')
+      .mockImplementation(async () => undefined);
+
+    await renderWithTempestProviders(<ManagementScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir Mimosa' }));
+    expect(
+      screen.getByText(
+        '1 análise ligada perderá o vínculo (continua no Histórico). Esta ação não pode ser desfeita.'
+      )
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir' }));
+
+    await waitFor(() => {
+      expect(loadSpy).toHaveBeenCalledTimes(1);
+      expect(updateAnalysisSpy).toHaveBeenCalledTimes(1);
+      expect(updateAnalysisSpy).toHaveBeenCalledWith('ana-1', { linkedAnimalId: null });
+      expect(removeAnalysisSpy).not.toHaveBeenCalled();
+      expect(removeAnimalSpy).toHaveBeenCalledWith('a1');
     });
   });
 });

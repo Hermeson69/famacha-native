@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { AnalysisRecord } from '@/features/history/types';
+
 import type {
   AnimalMovementRecord,
   AnimalRecord,
@@ -141,7 +143,37 @@ describe('dependents and deletion blockers', () => {
 });
 
 describe('animal removal impact', () => {
-  it('collects only the animal own events and individual vaccines, without analyses', () => {
+  it('collects the animal own events, individual vaccines, and linked analyses', () => {
+    const analyses: AnalysisRecord[] = [
+      {
+        id: 'ana1',
+        createdAt: 1,
+        updatedAt: 1,
+        imageOriginalUri: null,
+        imageCropUri: null,
+        detection: null,
+        classification: { recommendation: 'vermifugar', confidence: 0.9, rawClass: 'deworm' },
+        animalId: 'BR-1',
+        linkedAnimalId: 'a1',
+        species: 'ovino',
+        vetScore: null,
+        notes: '',
+      },
+      {
+        id: 'ana2',
+        createdAt: 2,
+        updatedAt: 2,
+        imageOriginalUri: null,
+        imageCropUri: null,
+        detection: null,
+        classification: { recommendation: 'nao_vermifugar', confidence: 0.9, rawClass: 'ok' },
+        animalId: 'BR-2',
+        linkedAnimalId: 'a2',
+        species: 'ovino',
+        vetScore: null,
+        notes: '',
+      },
+    ];
     const verminoses: VerminoseEventRecord[] = [
       {
         id: 'ver1',
@@ -251,6 +283,7 @@ describe('animal removal impact', () => {
     ];
 
     const impact = animalRemovalImpact('a1', {
+      analyses,
       verminoses,
       weightEvents,
       clinicalOccurrences,
@@ -258,6 +291,7 @@ describe('animal removal impact', () => {
       vaccines,
     });
 
+    expect(impact.analyses.map((a) => a.id)).toEqual(['ana1']);
     expect(impact.verminoses.map((v) => v.id)).toEqual(['ver1']);
     expect(impact.weightEvents.map((w) => w.id)).toEqual(['w1', 'w2']);
     expect(impact.clinicalOccurrences.map((c) => c.id)).toEqual(['c1']);
@@ -265,11 +299,12 @@ describe('animal removal impact', () => {
     expect(impact.vaccines.map((v) => v.id)).toEqual(['vac1']);
 
     expect(animalRemovalDetail(impact)).toBe(
-      'Também serão excluídos: 1 evento de verminose, 2 pesagens, 1 ocorrência clínica, 1 vacinação individual. Esta ação não pode ser desfeita.'
+      'Também serão excluídos: 1 evento de verminose, 2 pesagens, 1 ocorrência clínica, 1 vacinação individual. 1 análise ligada perderá o vínculo (continua no Histórico). Esta ação não pode ser desfeita.'
     );
 
     expect(
       animalRemovalDetail({
+        analyses: [],
         verminoses: [],
         weightEvents: [],
         clinicalOccurrences: [],
@@ -277,6 +312,19 @@ describe('animal removal impact', () => {
         vaccines: [],
       })
     ).toBe('Esta ação não pode ser desfeita.');
+
+    expect(
+      animalRemovalDetail({
+        analyses,
+        verminoses: [],
+        weightEvents: [],
+        clinicalOccurrences: [],
+        animalMovements: [],
+        vaccines: [],
+      })
+    ).toBe(
+      '2 análises ligadas perderão o vínculo (continuam no Histórico). Esta ação não pode ser desfeita.'
+    );
   });
 });
 
