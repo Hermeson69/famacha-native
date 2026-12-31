@@ -1,7 +1,7 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 const DB_NAME = 'famachapp.db';
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 let dbPromise: Promise<SQLiteDatabase> | null = null;
 
@@ -12,7 +12,7 @@ async function openAndMigrate(): Promise<SQLiteDatabase> {
     const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     const version = row?.user_version ?? 0;
 
-    if (version < SCHEMA_VERSION) {
+    if (version < 2) {
       await db.execAsync(`
         CREATE TABLE IF NOT EXISTS analyses (
           id TEXT PRIMARY KEY NOT NULL,
@@ -25,6 +25,18 @@ async function openAndMigrate(): Promise<SQLiteDatabase> {
         DELETE FROM analyses WHERE id IN (
           'sample-1', 'sample-2', 'sample-3', 'sample-4',
           'sample-5', 'sample-6', 'sample-7', 'sample-8'
+        );
+      `);
+    }
+
+    if (version < SCHEMA_VERSION) {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS management_records (
+          resource TEXT NOT NULL,
+          id TEXT NOT NULL,
+          updated_at INTEGER NOT NULL,
+          payload TEXT NOT NULL,
+          PRIMARY KEY (resource, id)
         );
         PRAGMA user_version = ${SCHEMA_VERSION};
       `);

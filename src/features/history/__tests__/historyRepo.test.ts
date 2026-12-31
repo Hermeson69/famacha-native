@@ -55,7 +55,7 @@ function loadStorage() {
 }
 
 function loadDatabase() {
-  return jest.requireActual<typeof import('../storage/database')>('../storage/database');
+  return jest.requireActual<typeof import('@/core/database')>('@/core/database');
 }
 
 describe('HistoryRepo', () => {
