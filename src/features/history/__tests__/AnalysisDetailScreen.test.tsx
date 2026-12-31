@@ -4,13 +4,38 @@ import React from 'react';
 import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
 import { ToastProvider } from 'tempest-react-native-sdk/ui';
 
+import { useAuthStore } from '@/core/auth';
+import { SPECIE_SEED_IDS } from '@/features/management/api';
+import { useAnimalStore, useCatalogStore } from '@/features/management/stores';
 import { useAppStore } from '@/shared/stores/appStore';
 
 import { useHistoryStore } from '../historyStore';
 import { AnalysisDetailScreen } from '../screens/AnalysisDetailScreen';
 import type { AnalysisPatch, AnalysisRecord, NewAnalysisRecord } from '../types';
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual<typeof import('@react-native-async-storage/async-storage')>(
+    '@react-native-async-storage/async-storage/jest/async-storage-mock'
+  )
+);
+
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async () => null),
+  setItemAsync: jest.fn(async () => undefined),
+  deleteItemAsync: jest.fn(async () => undefined),
+}));
+
+jest.mock('expo-sqlite', () => jest.requireActual('../../../../jest/fakeSqlite'));
+jest.mock('expo-network', () => ({
+  getNetworkStateAsync: jest.fn(async () => ({
+    isConnected: true,
+    isInternetReachable: true,
+  })),
+  addNetworkStateListener: jest.fn(() => ({ remove: () => undefined })),
+}));
+
 const mockRouter = {
+  push: jest.fn(),
   replace: jest.fn(),
   dismissTo: jest.fn(),
   back: jest.fn(),
@@ -21,6 +46,7 @@ let mockSearchParams: { id?: string } = { id: 'rec%100' };
 
 jest.mock('expo-router', () => ({
   router: {
+    push: (...args: unknown[]) => mockRouter.push(...args),
     replace: (...args: unknown[]) => mockRouter.replace(...args),
     dismissTo: (...args: unknown[]) => mockRouter.dismissTo(...args),
     back: (...args: unknown[]) => mockRouter.back(...args),
@@ -111,6 +137,15 @@ describe('AnalysisDetailScreen', () => {
     mockSearchParams = { id: 'rec%100' };
     mockRouter.canGoBack.mockReturnValue(true);
     useAppStore.setState({ userType: 'comum' });
+    useAuthStore.setState({ user: null, token: null });
+    useAnimalStore.setState({ records: [], status: 'idle' });
+    useCatalogStore.setState({
+      species: [
+        { id: SPECIE_SEED_IDS.ovino, code: 'ovino', name: 'Ovino' },
+        { id: SPECIE_SEED_IDS.caprino, code: 'caprino', name: 'Caprino' },
+      ],
+      races: [],
+    });
     useHistoryStore.setState({ records: [], status: 'idle' });
     mockRepo.list.mockResolvedValue([PENDING_RECORD, VALIDATED_RECORD]);
   });
@@ -534,5 +569,112 @@ describe('AnalysisDetailScreen', () => {
     await fireEvent.press(screen.getByRole('tab', { name: 'Original' }));
     expect(screen.queryByText('Imagem indisponível')).toBeNull();
     expect(screen.getByTestId('detail-image:file:///original.jpg')).toBeOnTheScreen();
+  });
+
+  it('hides link panel when signed out, preserves link on species edit, and clears link when changing ear tag', async () => {
+    const linkedRecord: AnalysisRecord = {
+      ...PENDING_RECORD,
+      id: 'rec-linked',
+      animalId: 'BR-1',
+      linkedAnimalId: 'a1',
+    };
+    mockRepo.list.mockResolvedValue([linkedRecord]);
+    mockRepo.update.mockImplementation(async (_id, patch) => ({
+      ...linkedRecord,
+      ...patch,
+      updatedAt: 9999,
+    }));
+    mockSearchParams = { id: 'rec-linked' };
+
+    const view1 = await renderDetailScreen();
+    await screen.findByDisplayValue('BR-1');
+
+    expect(screen.queryByText(/Ligado|Ligar|Nenhum/)).toBeNull();
+
+    // Edit only species while signed out -> omits linkedAnimalId so stored link stays intact
+    await fireEvent.press(screen.getByRole('button', { name: 'Caprino' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(mockRepo.update).toHaveBeenCalledWith('rec-linked', {
+        animalId: 'BR-1',
+        species: 'caprino',
+      });
+    });
+    await view1.unmount();
+
+    // Change ear tag while signed out -> clears linkedAnimalId to null
+    jest.clearAllMocks();
+    useHistoryStore.setState({ records: [], status: 'idle' });
+    mockRepo.list.mockResolvedValue([linkedRecord]);
+    mockRepo.update.mockResolvedValueOnce({
+      ...linkedRecord,
+      animalId: 'BR-99',
+      linkedAnimalId: null,
+      updatedAt: 9999,
+    });
+    await renderDetailScreen();
+    const input = await screen.findByLabelText('Identificação do Animal');
+    await fireEvent.changeText(input, 'BR-99');
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(mockRepo.update).toHaveBeenCalledWith('rec-linked', {
+        animalId: 'BR-99',
+        species: 'ovino',
+        linkedAnimalId: null,
+      });
+    });
+  });
+
+  it('offers "Ligar a …" on a legacy unlinked analysis and opens animal creation form when not found', async () => {
+    useAuthStore.setState({
+      user: { id: 'u1', email: 'ana@fazenda.com', name: 'Ana', isAdmin: false },
+      token: 'token-1',
+    });
+    useAnimalStore.setState({
+      records: [
+        {
+          id: 'a1',
+          specieId: SPECIE_SEED_IDS.ovino,
+          name: 'Mimosa',
+          earringIdentification: 'OV-104',
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+      status: 'ready',
+    });
+    mockRepo.update.mockResolvedValueOnce({
+      ...PENDING_RECORD,
+      linkedAnimalId: 'a1',
+      updatedAt: 9999,
+    });
+
+    await renderDetailScreen();
+    await screen.findByDisplayValue('OV-104');
+
+    const saveButton = screen.getByRole('button', { name: 'Salvar alterações' });
+    expect(saveButton).toBeDisabled();
+
+    const linkBtn = screen.getByRole('button', { name: 'Ligar a Mimosa' });
+    await fireEvent.press(linkBtn);
+    expect(saveButton).not.toBeDisabled();
+
+    await fireEvent.press(saveButton);
+    await waitFor(() => {
+      expect(mockRepo.update).toHaveBeenCalledWith('rec%100', {
+        animalId: 'OV-104',
+        species: 'ovino',
+        linkedAnimalId: 'a1',
+      });
+    });
+
+    // Change to unknown ear tag -> "Cadastrar este animal" opens prefilled form
+    await fireEvent.changeText(screen.getByLabelText('Identificação do Animal'), 'NOVO-7');
+    await fireEvent.press(screen.getByRole('button', { name: 'Cadastrar este animal' }));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      '/management/animals?earring=NOVO-7&species=ovino'
+    );
   });
 });
