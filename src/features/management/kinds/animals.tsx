@@ -1,5 +1,6 @@
 import { PawPrintIcon } from '@solar-icons/react-native/linear/paw-print';
 
+import { useHistoryStore } from '@/features/history/historyStore';
 import { SelectField } from '@/shared/components';
 
 import {
@@ -106,9 +107,21 @@ export const animalsKind: KindSpec<AnimalRecord, AnimalFilters> = {
     ),
   deleteSubject: (animal) => `o animal ${animalLabel(animal)}`,
   deleteBlocked: () => null,
-  deleteDetail: (animal, data) => animalRemovalDetail(animalRemovalImpact(animal.id, data)),
+  deleteDetail: (animal, data) =>
+    animalRemovalDetail(
+      animalRemovalImpact(animal.id, {
+        ...data,
+        analyses: useHistoryStore.getState().records,
+      })
+    ),
   removeRecord: async (animal, data) => {
-    const impact = animalRemovalImpact(animal.id, data);
+    const historyStore = useHistoryStore.getState();
+    await historyStore.load();
+    const history = useHistoryStore.getState();
+    const impact = animalRemovalImpact(animal.id, {
+      ...data,
+      analyses: history.records,
+    });
     const removeVerminose = useVerminoseStore.getState().remove;
     const removeWeight = useWeightEventStore.getState().remove;
     const removeClinical = useClinicalOccurrenceStore.getState().remove;
@@ -121,6 +134,9 @@ export const animalsKind: KindSpec<AnimalRecord, AnimalFilters> = {
     for (const event of impact.clinicalOccurrences) await removeClinical(event.id);
     for (const event of impact.animalMovements) await removeMovement(event.id);
     for (const event of impact.vaccines) await removeVaccine(event.id);
+    for (const analysis of impact.analyses) {
+      await history.update(analysis.id, { linkedAnimalId: null });
+    }
     await removeAnimal(animal.id);
   },
 };

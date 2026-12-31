@@ -43,5 +43,11 @@ export function createStyles(theme: AppTheme) {
     actionButton: {
       flex: 1,
     },
+    stateWrap: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing.xl,
+    },
   });
 }

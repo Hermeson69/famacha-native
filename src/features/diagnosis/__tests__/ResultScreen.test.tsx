@@ -5,13 +5,37 @@ import { BackHandler } from 'react-native';
 import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
 import { ToastProvider } from 'tempest-react-native-sdk/ui';
 
+import { useAuthStore } from '@/core/auth';
 import { useHistoryStore } from '@/features/history';
+import { SPECIE_SEED_IDS } from '@/features/management/api';
+import { useAnimalStore, useCatalogStore } from '@/features/management/stores';
 import { useAppStore } from '@/shared/stores/appStore';
 
 import { clearPhotoHandoff, peekPhotoHandoff, putPhotoHandoff } from '../photoHandoff';
 import { ResultScreen } from '../screens/ResultScreen';
 import type { PhotoAnalysis, VisionEngine } from '../vision';
 import { AnalysisError, ModelsUnavailableError } from '../vision';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual<typeof import('@react-native-async-storage/async-storage')>(
+    '@react-native-async-storage/async-storage/jest/async-storage-mock'
+  )
+);
+
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async () => null),
+  setItemAsync: jest.fn(async () => undefined),
+  deleteItemAsync: jest.fn(async () => undefined),
+}));
+
+jest.mock('expo-sqlite', () => jest.requireActual('../../../../jest/fakeSqlite'));
+jest.mock('expo-network', () => ({
+  getNetworkStateAsync: jest.fn(async () => ({
+    isConnected: true,
+    isInternetReachable: true,
+  })),
+  addNetworkStateListener: jest.fn(() => ({ remove: () => undefined })),
+}));
 
 const mockAnalyzePhoto = jest.fn<(uri: string) => Promise<PhotoAnalysis>>();
 const mockDiscardTemporaryImage = jest.fn<(uri: string) => void>();
@@ -120,6 +144,15 @@ describe('ResultScreen', () => {
     jest.spyOn(BackHandler, 'addEventListener').mockReturnValue({ remove: jest.fn() });
     mockAdd.mockImplementation(async (record) => record);
     useAppStore.setState({ userType: 'comum' });
+    useAuthStore.setState({ user: null, token: null });
+    useAnimalStore.setState({ records: [], status: 'idle' });
+    useCatalogStore.setState({
+      species: [
+        { id: SPECIE_SEED_IDS.ovino, code: 'ovino', name: 'Ovino' },
+        { id: SPECIE_SEED_IDS.caprino, code: 'caprino', name: 'Caprino' },
+      ],
+      races: [],
+    });
     useHistoryStore.setState({ add: mockAdd as never });
     mockAnalyzePhoto.mockImplementation(async (uri) => ({
       imageOriginalUri: uri,
@@ -601,5 +634,110 @@ describe('ResultScreen', () => {
     });
 
     expect(mockDiscardTemporaryImage).toHaveBeenCalledWith('file:///late-crop.jpg');
+  });
+
+  it('links new analysis automatically by ear tag, supports undoing, and handles multiple candidates', async () => {
+    useAuthStore.setState({
+      user: { id: 'u1', email: 'ana@fazenda.com', name: 'Ana', isAdmin: false },
+      token: 'token-1',
+    });
+    useAnimalStore.setState({
+      records: [
+        {
+          id: 'a1',
+          specieId: SPECIE_SEED_IDS.ovino,
+          name: 'Mimosa',
+          earringIdentification: 'BR-1',
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: 'a2',
+          specieId: SPECIE_SEED_IDS.ovino,
+          name: 'Valente',
+          earringIdentification: 'BR-2',
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: 'a3',
+          specieId: SPECIE_SEED_IDS.caprino,
+          name: 'Estrela',
+          earringIdentification: 'br-2',
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+      status: 'ready',
+    });
+
+    // 1) Unique match -> auto-linked and saves linkedAnimalId
+    putPhotoHandoff({ source: 'gallery', photos: [photo('one')] });
+    const view1 = await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+    await screen.findByText('Não Vermifugar');
+
+    await fireEvent.changeText(screen.getByLabelText('Identificação do Animal'), 'br-1 ');
+    expect(screen.getByText('Ligado a Mimosa')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Salvar análise'));
+    await waitFor(() => {
+      expect(mockAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ linkedAnimalId: 'a1' })
+      );
+    });
+    await view1.unmount();
+
+    // 2) Desfazer saves null; not-found hides "Cadastrar este animal"
+    jest.clearAllMocks();
+    putPhotoHandoff({ source: 'gallery', photos: [photo('two')] });
+    const view2 = await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar foto'));
+    await screen.findByText('Não Vermifugar');
+
+    await fireEvent.changeText(screen.getByLabelText('Identificação do Animal'), 'ZZ-9');
+    expect(screen.getByText('Nenhum animal com este brinco')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Cadastrar este animal' })).toBeNull();
+
+    await fireEvent.changeText(screen.getByLabelText('Identificação do Animal'), 'BR-1');
+    await fireEvent.press(screen.getByRole('button', { name: 'Desfazer' }));
+    await fireEvent.press(screen.getByText('Salvar análise'));
+    await waitFor(() => {
+      expect(mockAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ linkedAnimalId: null })
+      );
+    });
+    await view2.unmount();
+
+    // 3) Multiple matches: without choice saves null; choosing one saves its id
+    jest.clearAllMocks();
+    putPhotoHandoff({ source: 'gallery', photos: [photo('three'), photo('four')] });
+    await renderResultScreen();
+    await fireEvent.press(screen.getByText('Usar 2 fotos'));
+    await screen.findByText('Não Vermifugar');
+
+    await fireEvent.changeText(screen.getByLabelText('Identificação do Animal'), 'BR-2');
+    expect(
+      screen.getByText(
+        'Mais de um animal tem este brinco. Escolha qual é o desta análise.'
+      )
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Salvar e ir para próxima'));
+    await waitFor(() => {
+      expect(mockAdd).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ linkedAnimalId: null })
+      );
+    });
+
+    await screen.findByText('Foto 2 de 2');
+    await fireEvent.changeText(screen.getByLabelText('Identificação do Animal'), 'BR-2');
+    await fireEvent.press(screen.getByText('Estrela'));
+    await fireEvent.press(screen.getByText('Salvar análise'));
+    await waitFor(() => {
+      expect(mockAdd).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ linkedAnimalId: 'a3' })
+      );
+    });
   });
 });

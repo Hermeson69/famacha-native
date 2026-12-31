@@ -1,9 +1,7 @@
-import { CaseIcon } from '@solar-icons/react-native/bold-duotone/case';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useStyles, useTheme } from 'tempest-react-native-sdk';
-import { AppBar, EmptyState, ErrorState, Spinner } from 'tempest-react-native-sdk/ui';
+import { useStyles } from 'tempest-react-native-sdk';
 
 import { useAuthStore } from '@/core/auth';
 import { routes } from '@/core/constants';
@@ -13,7 +11,7 @@ import { BatchFormFields } from '../../components/forms/BatchFormFields';
 import { HerdFormFields } from '../../components/forms/HerdFormFields';
 import { MedicineFormFields } from '../../components/forms/MedicineFormFields';
 import { PropertyFormFields } from '../../components/forms/PropertyFormFields';
-import { FormShell, type FormShellHandle } from '../../components/FormShell';
+import { FormShell, type FormShellHandle, FormStatusView } from '../../components/FormShell';
 import { MANAGEMENT_TEXTS } from '../../data';
 import { useAuthHydrated } from '../../hooks/useAuthHydrated';
 import { useManagementData } from '../../hooks/useManagementData';
@@ -26,6 +24,7 @@ import {
   type BatchDraft,
   batchDraftOf,
   batchFromDraft,
+  FALLBACK_SPECIE_IDS,
   type FormErrors,
   type HerdDraft,
   herdDraftOf,
@@ -231,12 +230,14 @@ function exitToManagement(kind?: ManagementKind) {
 function RecordFormContent({
   kind,
   recordId,
+  prefillEarring,
+  prefillSpecies,
 }: {
   kind: ManagementKind;
   recordId?: string;
+  prefillEarring?: string;
+  prefillSpecies?: string;
 }) {
-  const theme = useTheme();
-  const styles = useStyles(createStyles);
   const config = FORM_CONFIGS[kind];
   const store = config.useStore();
   const data = useManagementData();
@@ -251,7 +252,20 @@ function RecordFormContent({
     setFoundOnOpen(true);
   }
 
-  const initialDraft = useMemo(() => config.draftOf(record), [config, record]);
+  const initialDraft = useMemo(() => {
+    if (record || kind !== 'animals') {
+      return config.draftOf(record);
+    }
+    const specieId =
+      prefillSpecies === 'ovino' || prefillSpecies === 'caprino'
+        ? data.species.find((item) => item.code === prefillSpecies)?.id ??
+          FALLBACK_SPECIE_IDS[prefillSpecies]
+        : '';
+    return {
+      ...animalDraftOf(null, specieId),
+      ...(prefillEarring ? { earringIdentification: prefillEarring } : {}),
+    };
+  }, [config, data.species, kind, prefillEarring, prefillSpecies, record]);
   const formShellRef = useRef<FormShellHandle>(null);
 
   const handleExit = useCallback(() => {
@@ -288,46 +302,32 @@ function RecordFormContent({
 
   if (recordId && !record && !foundOnOpen) {
     if (store.status === 'idle' || store.status === 'loading') {
-      return (
-        <View style={styles.page}>
-          <AppBar title={title} showBack onBack={handleExit} />
-          <View style={styles.stateWrap}>
-            <Spinner size="lg" />
-          </View>
-        </View>
-      );
+      return <FormStatusView mode="loading" title={title} onBack={handleExit} />;
     }
 
     if (store.status === 'error') {
       return (
-        <View style={styles.page}>
-          <AppBar title={title} showBack onBack={handleExit} />
-          <View style={styles.stateWrap}>
-            <ErrorState
-              title={MANAGEMENT_TEXTS.readErrorTitle}
-              retryLabel={MANAGEMENT_TEXTS.readErrorRetry}
-              onRetry={() => {
-                void store.load();
-              }}
-            />
-          </View>
-        </View>
+        <FormStatusView
+          mode="error"
+          title={title}
+          onBack={handleExit}
+          onRetry={() => {
+            void store.load();
+          }}
+        />
       );
     }
 
     return (
-      <View style={styles.page}>
-        <AppBar title={title} showBack onBack={handleExit} />
-        <View style={styles.stateWrap}>
-          <EmptyState
-            icon={<CaseIcon size={40} color={theme.colors.textMuted} />}
-            title={MANAGEMENT_TEXTS.form.recordMissingTitle}
-            description={MANAGEMENT_TEXTS.form.recordMissingDescription}
-            actionLabel={MANAGEMENT_TEXTS.form.backToManagement}
-            onAction={handleExit}
-          />
-        </View>
-      </View>
+      <FormStatusView
+        mode="missing"
+        title={title}
+        onBack={handleExit}
+        missingTitle={MANAGEMENT_TEXTS.form.recordMissingTitle}
+        missingDescription={MANAGEMENT_TEXTS.form.recordMissingDescription}
+        missingActionLabel={MANAGEMENT_TEXTS.form.backToManagement}
+        onMissingAction={handleExit}
+      />
     );
   }
 
@@ -359,16 +359,24 @@ function RecordFormContent({
 
 /** Create/edit screen for a management record at `/management/<kind>?id=<id>`. */
 export function RecordFormScreen() {
-  const theme = useTheme();
   const styles = useStyles(createStyles);
 
   const authHydrated = useAuthHydrated();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
-  const params = useLocalSearchParams<{ kind?: string | string[]; id?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    kind?: string | string[];
+    id?: string | string[];
+    earring?: string | string[];
+    species?: string | string[];
+  }>();
   const rawKind = Array.isArray(params.kind) ? params.kind[0] : params.kind;
   const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const rawEarring = Array.isArray(params.earring) ? params.earring[0] : params.earring;
+  const rawSpecies = Array.isArray(params.species) ? params.species[0] : params.species;
   const recordId = rawId && rawId.length > 0 ? rawId : undefined;
+  const prefillEarring = rawEarring && rawEarring.length > 0 ? rawEarring : undefined;
+  const prefillSpecies = rawSpecies && rawSpecies.length > 0 ? rawSpecies : undefined;
 
   useEffect(() => {
     if (authHydrated && !isAuthenticated) {
@@ -382,30 +390,25 @@ export function RecordFormScreen() {
 
   if (!isManagementKind(rawKind)) {
     return (
-      <View style={styles.page}>
-        <AppBar
-          title={MANAGEMENT_TEXTS.appBarTitle}
-          showBack
-          onBack={() => router.replace(routes.management)}
-        />
-        <View style={styles.stateWrap}>
-          <EmptyState
-            icon={<CaseIcon size={40} color={theme.colors.textMuted} />}
-            title={MANAGEMENT_TEXTS.form.notFoundTitle}
-            description={MANAGEMENT_TEXTS.form.notFoundDescription}
-            actionLabel={MANAGEMENT_TEXTS.form.backToManagement}
-            onAction={() => router.replace(routes.management)}
-          />
-        </View>
-      </View>
+      <FormStatusView
+        mode="missing"
+        title={MANAGEMENT_TEXTS.appBarTitle}
+        onBack={() => router.replace(routes.management)}
+        missingTitle={MANAGEMENT_TEXTS.form.notFoundTitle}
+        missingDescription={MANAGEMENT_TEXTS.form.notFoundDescription}
+        missingActionLabel={MANAGEMENT_TEXTS.form.backToManagement}
+        onMissingAction={() => router.replace(routes.management)}
+      />
     );
   }
 
   return (
     <RecordFormContent
-      key={`${rawKind}:${recordId ?? 'new'}`}
+      key={`${rawKind}:${recordId ?? 'new'}:${prefillEarring ?? ''}:${prefillSpecies ?? ''}`}
       kind={rawKind}
       recordId={recordId}
+      prefillEarring={prefillEarring}
+      prefillSpecies={prefillSpecies}
     />
   );
 }

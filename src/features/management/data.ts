@@ -47,6 +47,8 @@ export const MANAGEMENT_TEXTS = {
     errorMessage: 'Não foi possível excluir. Tente novamente.',
     rowActionLabel: (name: string) => `Excluir ${name}`,
   },
+  animalMissingTitle: 'Animal não encontrado',
+  animalMissingDescription: 'Ele pode ter sido excluído neste ou em outro aparelho.',
   form: {
     notFoundTitle: 'Cadastro não encontrado',
     notFoundDescription: 'O tipo de cadastro informado não existe.',
@@ -62,5 +64,44 @@ export const MANAGEMENT_TEXTS = {
     discardDescription: 'As alterações feitas ainda não foram salvas.',
     discardConfirm: 'Descartar',
     discardCancel: 'Continuar editando',
+  },
+  eventForm: {
+    notFoundTitle: 'Evento não encontrado',
+    notFoundDescription: 'O tipo de evento informado não existe.',
+    recordMissingTitle: 'Evento não encontrado',
+    recordMissingDescription: 'Este registro não está mais neste aparelho.',
+    backToSheet: 'Voltar para a ficha',
+    registerLabel: 'Registrar',
+    animalDeletedError: 'Este animal foi excluído em outro aparelho.',
+  },
+  animalSheet: {
+    fallbackTitle: 'Animal',
+    editActionLabel: 'Editar animal',
+    deleteActionLabel: 'Excluir animal',
+    analysesLoadError: 'Não foi possível carregar as análises.',
+    analysesEmpty:
+      'Nenhuma análise ligada. Na tela de resultado, informe o brinco deste animal para ligar a análise a ele.',
+    verminoseEmpty:
+      'Nenhum evento de verminose. Registre exames de OPG e graus FAMACHA.',
+    weightsEmpty:
+      'Nenhuma pesagem. Registre peso, ECC e CPM para acompanhar o desenvolvimento ponderal.',
+    clinicalsEmpty:
+      'Nenhuma ocorrência clínica. Registre doenças, sintomas e tratamentos do animal.',
+    vaccinesEmpty: 'Nenhuma vacinação do animal, do rebanho ou da propriedade dele.',
+    movementsEmpty:
+      'Nenhuma movimentação. Registre a saída do animal: morte, roubo, alimentação ou empréstimo.',
+  },
+  animalLink: {
+    linkedTo: (name: string) => `Ligado a ${name}`,
+    unlinkLabel: 'Desfazer',
+    divergentSpecies: (animalSpecies: string, analysisSpecies: string) =>
+      `O animal está cadastrado como ${animalSpecies}, mas a análise está como ${analysisSpecies}.`,
+    useSpecies: (species: string) => `Usar ${species} na análise`,
+    linkTo: (name: string) => `Ligar a ${name}`,
+    multiplePrompt:
+      'Mais de um animal tem este brinco. Escolha qual é o desta análise.',
+    notFound: 'Nenhum animal com este brinco',
+    registerAnimal: 'Cadastrar este animal',
+    linkedElsewhere: 'O cadastro desse animal ainda não está neste aparelho.',
   },
 } as const;

@@ -23,6 +23,7 @@ export type AnalysisRecord = {
     famachaScore?: VetScore;
   };
   animalId: string;
+  linkedAnimalId?: string | null;
   species: Species;
   vetScore: VetScore | null;
   notes: string;
@@ -30,5 +31,5 @@ export type AnalysisRecord = {
 
 export type NewAnalysisRecord = Omit<AnalysisRecord, 'updatedAt'>;
 export type AnalysisPatch = Partial<
-  Pick<AnalysisRecord, 'animalId' | 'species' | 'vetScore' | 'notes'>
+  Pick<AnalysisRecord, 'animalId' | 'linkedAnimalId' | 'species' | 'vetScore' | 'notes'>
 >;

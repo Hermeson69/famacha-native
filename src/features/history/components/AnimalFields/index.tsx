@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { View } from 'react-native';
 import { useStyles } from 'tempest-react-native-sdk';
 import { Input, ThemedText } from 'tempest-react-native-sdk/ui';
@@ -19,6 +19,7 @@ type AnimalFieldsProps = {
   species: Species;
   onAnimalIdChange: (animalId: string) => void;
   onSpeciesChange: (species: Species) => void;
+  afterAnimalId?: ReactNode;
 };
 
 /** Animal identification and species inputs, shared by a new and a stored analysis. */
@@ -27,6 +28,7 @@ export function AnimalFields({
   species,
   onAnimalIdChange,
   onSpeciesChange,
+  afterAnimalId,
 }: AnimalFieldsProps) {
   const styles = useStyles(createStyles);
   const selectedSpecies = useMemo(() => new Set<Species>([species]), [species]);
@@ -40,6 +42,8 @@ export function AnimalFields({
         error={isAnimalIdTooLong(animalId) ? DETAIL_TEXTS.animalIdMaxError : undefined}
         returnKeyType="done"
       />
+
+      {afterAnimalId}
 
       <View style={styles.speciesBlock}>
         <ThemedText style={styles.speciesSectionLabel}>{DETAIL_TEXTS.speciesLabel}</ThemedText>

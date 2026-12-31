@@ -48,6 +48,9 @@ export const HistoryRepo = {
     const updated: AnalysisRecord = {
       ...existing,
       ...(patch.animalId !== undefined ? { animalId: patch.animalId } : {}),
+      ...(patch.linkedAnimalId !== undefined
+        ? { linkedAnimalId: patch.linkedAnimalId }
+        : {}),
       ...(patch.species !== undefined ? { species: patch.species } : {}),
       ...(patch.vetScore !== undefined ? { vetScore: patch.vetScore } : {}),
       ...(patch.notes !== undefined ? { notes: patch.notes } : {}),

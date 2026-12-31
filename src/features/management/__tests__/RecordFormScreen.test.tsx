@@ -48,7 +48,12 @@ const mockRouter = {
   canGoBack: jest.fn<() => boolean>(),
 };
 
-let mockSearchParams: { kind?: string | string[]; id?: string | string[] } = {};
+let mockSearchParams: {
+  kind?: string | string[];
+  id?: string | string[];
+  earring?: string | string[];
+  species?: string | string[];
+} = {};
 
 jest.mock('expo-router', () => ({
   router: {
@@ -620,5 +625,27 @@ describe('RecordFormScreen', () => {
     });
     await fireEvent.press(screen.getByRole('button', { name: 'Cadastrar' }));
     expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it('prefills earring and species when creating an animal from an analysis link', async () => {
+    const saveSpy = jest
+      .spyOn(useAnimalStore.getState(), 'save')
+      .mockImplementation(async (r) => r);
+
+    mockSearchParams = { kind: 'animals', earring: 'NOVO-7', species: 'caprino' };
+    await renderWithTempestProviders(<RecordFormScreen />);
+
+    expect(screen.getByDisplayValue('NOVO-7')).toBeOnTheScreen();
+    expect(screen.getByText('Caprino')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Cadastrar' }));
+    await waitFor(() => {
+      expect(saveSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          earringIdentification: 'NOVO-7',
+          specieId: SPECIE_SEED_IDS.caprino,
+        })
+      );
+    });
   });
 });

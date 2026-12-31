@@ -7,7 +7,7 @@ import type { AnimalRecord, SpecieRecord } from '../types';
  * Fixed ids of the two FAMACHA species seeded by famacha-api; mirrored from
  * `api/catalogs.ts` so `rules/` remains pure without importing storage/auth.
  */
-const FALLBACK_SPECIE_IDS: Record<Species, string> = {
+export const FALLBACK_SPECIE_IDS: Record<Species, string> = {
   ovino: 'f8a3cb9d-9b58-4ad3-8d67-242bd659f02f',
   caprino: '32d08186-ac3b-4774-97ac-2fe9f93cdb5c',
 };
