@@ -4,7 +4,7 @@ import type {
   NewAnalysisRecord,
   VetScore,
 } from '../types';
-import { getDatabase } from './database';
+import { getDatabase } from '@/core/database';
 import { deletePhoto, existingPhotoUri, importPhoto } from './photos';
 
 type AnalysisRow = {

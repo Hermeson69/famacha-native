@@ -43,7 +43,10 @@ export const PROFILE_TEXTS = {
   logoutHint: 'Encerrar sessão atual',
   logoutDialogTitle: 'Deseja sair?',
   logoutDialogDescription:
-    'Você será desconectado da sua conta. As análises salvas neste aparelho continuam aqui.',
+    'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui.',
+  logoutPendingOne: '1 alteração da Gestão ainda não foi enviada e será perdida.',
+  logoutPendingMany: (count: number) =>
+    `${count} alterações da Gestão ainda não foram enviadas e serão perdidas.`,
   logoutConfirmLabel: 'Sair',
   logoutCancelLabel: 'Cancelar',
   aboutTitle: 'Sobre o App',

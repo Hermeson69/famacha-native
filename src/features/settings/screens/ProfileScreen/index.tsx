@@ -12,6 +12,7 @@ import { AppBar, Card, ConfirmDialog, Select, ThemedText } from 'tempest-react-n
 
 import { accountDisplayName, auth, useAuthStore } from '@/core/auth';
 import { APP_VERSION, routes } from '@/core/constants';
+import { endManagementSession, useSyncStore } from '@/features/management';
 import { useAppStore } from '@/shared/stores/appStore';
 
 import { SettingsRow } from '../../components/SettingsRow';
@@ -42,6 +43,11 @@ export function ProfileScreen() {
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const displayName = accountDisplayName(user);
+  const pendingCount = useSyncStore((state) => state.pending);
+  const rejectedCount = useSyncStore((state) => state.rejected);
+  const overlapCount = useSyncStore((state) => state.overlap);
+  const refreshPending = useSyncStore((state) => state.refreshPending);
+  const unsyncedCount = Math.max(0, pendingCount + rejectedCount - overlapCount);
 
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -61,18 +67,41 @@ export function ProfileScreen() {
     }
   };
 
+  const handleOpenLogoutConfirm = useCallback(() => {
+    setLogoutConfirmOpen(true);
+    void refreshPending().catch(() => undefined);
+  }, [refreshPending]);
+
   const handleConfirmLogout = useCallback(async () => {
     if (loggingOutRef.current) return;
     loggingOutRef.current = true;
     setLoggingOut(true);
     try {
-      await auth.logout();
+      try {
+        await endManagementSession();
+      } catch {
+        // Still sign out even if clearing local management data fails.
+      }
+      try {
+        await auth.logout();
+      } catch {
+        // Local session may already be cleared even when remote logout fails.
+      }
     } finally {
       loggingOutRef.current = false;
       setLogoutConfirmOpen(false);
       setLoggingOut(false);
     }
   }, []);
+
+  const logoutDescription =
+    unsyncedCount > 0
+      ? `${PROFILE_TEXTS.logoutDialogDescription} ${
+          unsyncedCount === 1
+            ? PROFILE_TEXTS.logoutPendingOne
+            : PROFILE_TEXTS.logoutPendingMany(unsyncedCount)
+        }`
+      : PROFILE_TEXTS.logoutDialogDescription;
 
   const handleCancelLogout = useCallback(() => {
     if (loggingOutRef.current) return;
@@ -150,7 +179,7 @@ export function ProfileScreen() {
               {isAuthenticated ? (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setLogoutConfirmOpen(true)}
+                  onPress={handleOpenLogoutConfirm}
                   style={({ pressed }) => pressed && styles.rowPressed}>
                   <SettingsRow
                     icon={LogoutIcon}
@@ -208,7 +237,7 @@ export function ProfileScreen() {
         open={logoutConfirmOpen && isAuthenticated}
         variant="danger"
         title={PROFILE_TEXTS.logoutDialogTitle}
-        description={PROFILE_TEXTS.logoutDialogDescription}
+        description={logoutDescription}
         confirmLabel={PROFILE_TEXTS.logoutConfirmLabel}
         cancelLabel={PROFILE_TEXTS.logoutCancelLabel}
         loading={loggingOut}

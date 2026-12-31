@@ -1,10 +1,23 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { createMemoryStorage, STORAGE_KEYS } from 'tempest-react-native-sdk';
 import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
 
 import { useAppStore } from '@/shared/stores/appStore';
+
+jest.mock('expo-sqlite', () => jest.requireActual('../../../../jest/fakeSqlite'));
+jest.mock('expo-network', () => ({
+  getNetworkStateAsync: jest.fn(async () => ({
+    isConnected: true,
+    isInternetReachable: true,
+  })),
+  addNetworkStateListener: jest.fn(() => ({ remove: () => undefined })),
+}));
+
+const fakeSqlite = jest.requireActual<{
+  __cleanupSqlite: () => void;
+}>('../../../../jest/fakeSqlite');
 
 const mockSecureStoreData = new Map<string, string>();
 
@@ -56,6 +69,14 @@ jest.mock('expo-constants', () => ({
 process.env.EXPO_PUBLIC_FAMACHA_API_URL = 'https://api.famacha.test';
 
 const { auth, useAuthStore } = jest.requireActual<typeof import('@/core/auth')>('@/core/auth');
+const { getDatabase } = jest.requireActual<typeof import('@/core/database')>('@/core/database');
+const {
+  clearManagementData,
+  propertyRepo,
+  propertySync,
+  usePropertyStore,
+  useSyncStore,
+} = jest.requireActual<typeof import('@/features/management')>('@/features/management');
 const { ProfileScreen } = jest.requireActual<typeof import('../screens/ProfileScreen')>(
   '../screens/ProfileScreen'
 );
@@ -68,7 +89,10 @@ describe('ProfileScreen', () => {
     jest.clearAllMocks();
     mockSecureStoreData.clear();
     await AsyncStorage.clear();
+    await clearManagementData();
     useAppStore.setState({ userType: 'comum' });
+    usePropertyStore.getState().reset();
+    useSyncStore.getState().reset();
     mockFetchImpl = jest.fn<() => Promise<Response>>(async () => ({
       ok: true,
       status: 204,
@@ -84,6 +108,10 @@ describe('ProfileScreen', () => {
   afterEach(() => {
     globalThis.fetch = originalFetch;
     jest.restoreAllMocks();
+  });
+
+  afterAll(() => {
+    fakeSqlite.__cleanupSqlite();
   });
 
   it('shows Produtor Rural and COMUM by default and switches to Laboratório Analista and ANALISTA', async () => {
@@ -238,7 +266,7 @@ describe('ProfileScreen', () => {
     expect(screen.getByText('Deseja sair?')).toBeOnTheScreen();
     expect(
       screen.getByText(
-        'Você será desconectado da sua conta. As análises salvas neste aparelho continuam aqui.'
+        'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui.'
       )
     ).toBeOnTheScreen();
 
@@ -324,5 +352,192 @@ describe('ProfileScreen', () => {
     expect(await screen.findByText('Entrar na conta')).toBeOnTheScreen();
     expect(screen.queryByText('Ana Maria')).toBeNull();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it('re-reads pending count on open and appends singular/plural warning in logout dialog', async () => {
+    await auth.setSession({
+      token: 'access-1',
+      refreshToken: 'refresh-1',
+      user: { id: 'u1', email: 'ana@fazenda.com', name: 'Ana Maria', isAdmin: false },
+    });
+
+    await propertySync.enqueueSave({
+      id: 'p1',
+      name: 'Fazenda 1',
+      state: 'MS',
+      city: null,
+      isDefault: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+
+    await renderWithTempestProviders(<ProfileScreen />);
+
+    await fireEvent.press(await screen.findByText('Sair da conta'));
+    expect(
+      await screen.findByText(
+        'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui. 1 alteração da Gestão ainda não foi enviada e será perdida.'
+      )
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+
+    await propertySync.enqueueSave({
+      id: 'p2',
+      name: 'Fazenda 2',
+      state: 'MS',
+      city: null,
+      isDefault: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+
+    await fireEvent.press(await screen.findByText('Sair da conta'));
+    expect(
+      await screen.findByText(
+        'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui. 2 alterações da Gestão ainda não foram enviadas e serão perdidas.'
+      )
+    ).toBeOnTheScreen();
+  });
+
+  it('clears management data on logout even when server logout fails, while preserving history analyses', async () => {
+    mockFetchImpl.mockImplementationOnce(async () => {
+      throw new TypeError('Network request failed');
+    });
+
+    await auth.setSession({
+      token: 'access-1',
+      refreshToken: 'refresh-1',
+      user: { id: 'u1', email: 'ana@fazenda.com', name: 'Ana Maria', isAdmin: false },
+    });
+
+    const db = await getDatabase();
+    await db.runAsync(
+      'INSERT INTO analyses (id, created_at, updated_at, payload) VALUES (?, ?, ?, ?)',
+      ['an-1', 1000, 1000, JSON.stringify({ id: 'an-1', createdAt: 1000, updatedAt: 1000 })]
+    );
+
+    await propertyRepo.save({
+      id: 'p1',
+      name: 'Fazenda 1',
+      state: 'MS',
+      city: null,
+      isDefault: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+      syncStatus: 'pending',
+    });
+    await propertySync.enqueueSave({
+      id: 'p1',
+      name: 'Fazenda 1',
+      state: 'MS',
+      city: null,
+      isDefault: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+      syncStatus: 'pending',
+    });
+    await usePropertyStore.getState().load();
+    await useSyncStore.getState().refreshPending();
+
+    await renderWithTempestProviders(<ProfileScreen />);
+
+    await fireEvent.press(await screen.findByText('Sair da conta'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sair' }));
+
+    expect(await screen.findByText('Entrar na conta')).toBeOnTheScreen();
+    await waitFor(async () => {
+      expect(await propertyRepo.list()).toEqual([]);
+      expect(await propertySync.pendingCount()).toBe(0);
+    });
+    expect(usePropertyStore.getState().records).toEqual([]);
+    expect(useSyncStore.getState().pending).toBe(0);
+
+    const analyses = await db.getAllAsync<{ id: string }>('SELECT id FROM analyses');
+    expect(analyses.map((row) => row.id)).toEqual(['an-1']);
+  });
+
+  it('counts pending + rejected without double-counting the same record in logout warning', async () => {
+    await auth.setSession({
+      token: 'access-1',
+      refreshToken: 'refresh-1',
+      user: { id: 'u1', email: 'ana@fazenda.com', name: 'Ana Maria', isAdmin: false },
+    });
+
+    // p1 is both failed in SQLite AND queued in outbox -> must count once; p2 is failed only -> total 2
+    await propertyRepo.save({
+      id: 'p1',
+      name: 'Fazenda 1',
+      state: 'XX',
+      city: null,
+      isDefault: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+      syncStatus: 'failed',
+      syncError: 'UF inválida',
+    });
+    await propertySync.enqueueSave({
+      id: 'p1',
+      name: 'Fazenda 1',
+      state: 'XX',
+      city: null,
+      isDefault: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+      syncStatus: 'failed',
+    });
+    await propertyRepo.save({
+      id: 'p2',
+      name: 'Fazenda 2',
+      state: 'YY',
+      city: null,
+      isDefault: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+      syncStatus: 'failed',
+      syncError: 'UF inválida',
+    });
+
+    await renderWithTempestProviders(<ProfileScreen />);
+
+    await fireEvent.press(await screen.findByText('Sair da conta'));
+    expect(
+      await screen.findByText(
+        'Você será desconectado da sua conta. Os dados da Gestão saem deste aparelho e voltam quando você entrar de novo. As análises salvas continuam aqui. 2 alterações da Gestão ainda não foram enviadas e serão perdidas.'
+      )
+    ).toBeOnTheScreen();
+  });
+
+  it('calls endManagementSession BEFORE auth.logout, and still logs out if endManagementSession fails', async () => {
+    const order: string[] = [];
+    const sessionMod = jest.requireActual<typeof import('@/features/management/stores/session')>(
+      '@/features/management/stores/session'
+    );
+    const endSpy = jest
+      .spyOn(sessionMod, 'endManagementSession')
+      .mockImplementationOnce(async () => {
+        order.push('endManagementSession');
+        throw new Error('clear failed');
+      });
+    const logoutSpy = jest.spyOn(auth, 'logout').mockImplementationOnce(async () => {
+      order.push('auth.logout');
+    });
+
+    await auth.setSession({
+      token: 'access-1',
+      refreshToken: 'refresh-1',
+      user: { id: 'u1', email: 'ana@fazenda.com', name: 'Ana Maria', isAdmin: false },
+    });
+
+    await renderWithTempestProviders(<ProfileScreen />);
+
+    await fireEvent.press(await screen.findByText('Sair da conta'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sair' }));
+
+    await waitFor(() => {
+      expect(logoutSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(order).toEqual(['endManagementSession', 'auth.logout']);
+    endSpy.mockRestore();
   });
 });
