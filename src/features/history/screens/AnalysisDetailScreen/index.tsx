@@ -19,6 +19,7 @@ import {
   useToast,
 } from 'tempest-react-native-sdk/ui';
 
+import { useAuthStore } from '@/core/auth';
 import { routes } from '@/core/constants';
 import { useAppStore } from '@/shared/stores/appStore';
 
@@ -51,6 +52,7 @@ export function AnalysisDetailScreen() {
   const update = useHistoryStore((state) => state.update);
   const remove = useHistoryStore((state) => state.remove);
   const userType = useAppStore((state) => state.userType);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -197,6 +199,14 @@ export function AnalysisDetailScreen() {
 
         <RecommendationCard classification={record.classification} />
 
+        {record.syncStatus === 'failed' ? (
+          <ThemedText style={styles.syncErrorText}>
+            {DETAIL_TEXTS.syncFailedReason(
+              record.syncError?.trim() || DETAIL_TEXTS.syncFailedFallbackReason
+            )}
+          </ThemedText>
+        ) : null}
+
         <View style={styles.metaCard}>
           <View style={styles.metaHeader}>
             <AlignLeftIcon size={18} color={theme.colors.accent} />
@@ -240,7 +250,11 @@ export function AnalysisDetailScreen() {
       <ConfirmDialog
         open={deleteOpen}
         title={DETAIL_TEXTS.deleteDialogTitle}
-        description={DETAIL_TEXTS.deleteDialogDescription}
+        description={
+          isAuthenticated
+            ? DETAIL_TEXTS.deleteDialogDescriptionSignedIn
+            : DETAIL_TEXTS.deleteDialogDescription
+        }
         confirmLabel={DETAIL_TEXTS.deleteConfirmLabel}
         cancelLabel={DETAIL_TEXTS.deleteCancelLabel}
         variant="danger"

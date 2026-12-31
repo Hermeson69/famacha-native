@@ -26,6 +26,7 @@ export const HISTORY_TEXTS = {
     'São fotos demais para um arquivo só. Filtre ou selecione menos análises.',
   exportErrorUnsupported: 'Este aparelho não permite compartilhar o arquivo.',
   exportErrorFailed: 'Não foi possível exportar as análises. Tente novamente.',
+  syncFailedLabel: 'Não enviada',
   filterSheet: {
     title: 'Filtrar Histórico',
     resetLabel: 'Redefinir',
@@ -73,6 +74,8 @@ export const DETAIL_TEXTS = {
   deleteDialogTitle: 'Excluir análise?',
   deleteDialogDescription:
     'A análise e as fotos serão apagadas deste aparelho. Não é possível desfazer.',
+  deleteDialogDescriptionSignedIn:
+    'A análise e as fotos serão apagadas deste aparelho e da sua conta. Não é possível desfazer.',
   deleteConfirmLabel: 'Excluir',
   deleteCancelLabel: 'Cancelar',
   deleteSuccessToast: 'Análise excluída.',
@@ -88,4 +91,7 @@ export const DETAIL_TEXTS = {
     score !== null
       ? `FAMACHA do analista: ${score} de 5`
       : 'FAMACHA do analista: pendente',
+  syncFailedReason: (reason: string) =>
+    `Não foi possível enviar esta análise: ${reason}`,
+  syncFailedFallbackReason: 'erro desconhecido.',
 } as const;

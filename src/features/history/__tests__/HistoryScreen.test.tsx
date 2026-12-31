@@ -11,6 +11,8 @@ import { BackHandler, Platform } from 'react-native';
 import { renderWithTempestProviders } from 'tempest-react-native-sdk/testing';
 import { ToastProvider } from 'tempest-react-native-sdk/ui';
 
+import { useAuthStore } from '@/core/auth';
+import { useSyncStore } from '@/features/management/stores/syncStore';
 import { useAppStore } from '@/shared/stores/appStore';
 
 import { ExportError, type ExportHistoryOptions, type ExportOutcome } from '../export';
@@ -23,6 +25,27 @@ const mockRouter = {
   replace: jest.fn(),
   back: jest.fn(),
 };
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual<typeof import('@react-native-async-storage/async-storage')>(
+    '@react-native-async-storage/async-storage/jest/async-storage-mock'
+  )
+);
+
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async () => null),
+  setItemAsync: jest.fn(async () => undefined),
+  deleteItemAsync: jest.fn(async () => undefined),
+}));
+
+jest.mock('expo-sqlite', () => jest.requireActual('../../../../jest/fakeSqlite'));
+jest.mock('expo-network', () => ({
+  getNetworkStateAsync: jest.fn(async () => ({
+    isConnected: true,
+    isInternetReachable: true,
+  })),
+  addNetworkStateListener: jest.fn(() => ({ remove: () => undefined })),
+}));
 
 jest.mock('expo-image', () => {
   const ReactActual = jest.requireActual<typeof import('react')>('react');
@@ -171,6 +194,7 @@ describe('HistoryScreen', () => {
     (globalThis as { __DEV__?: boolean }).__DEV__ = false;
     Platform.OS = 'android';
     useAppStore.setState({ userType: 'comum' });
+    useAuthStore.setState({ user: null, token: null });
     useHistoryStore.setState({ records: [], status: 'idle' });
     mockRepo.list.mockResolvedValue(SAMPLE_RECORDS);
     mockExportHistory.mockResolvedValue('shared');
@@ -593,5 +617,49 @@ describe('HistoryScreen', () => {
 
     expect(screen.getByTestId('history-image:file:///valid-crop.jpg')).toBeOnTheScreen();
     expect(screen.queryByTestId('history-gallery-fallback')).toBeNull();
+  });
+
+  it('shows "Não enviada" on RecordCard only when syncStatus is failed', async () => {
+    mockRepo.list.mockResolvedValueOnce([
+      { ...SAMPLE_RECORDS[0], id: 'pending-rec', animalId: 'OV-PEND', syncStatus: 'pending' },
+      { ...SAMPLE_RECORDS[1], id: 'synced-rec', animalId: 'CP-SYNC', syncStatus: 'synced' },
+      {
+        ...SAMPLE_RECORDS[0],
+        id: 'failed-rec',
+        animalId: 'OV-FAIL',
+        syncStatus: 'failed',
+        syncError: 'A foto não foi aceita pelo servidor.',
+      },
+    ]);
+
+    await renderHistoryScreen();
+
+    expect(await screen.findByText('OV-FAIL')).toBeOnTheScreen();
+    expect(screen.getAllByText('Não enviada')).toHaveLength(1);
+  });
+
+  it('enables pull-to-refresh sync only when signed in and calls flush("manual")', async () => {
+    const flushSpy = jest
+      .spyOn(useSyncStore.getState(), 'flush')
+      .mockResolvedValue(null);
+
+    await renderHistoryScreen();
+    await screen.findByText('OV-101');
+
+    const listSignedOut = screen.getByTestId('history-list');
+    expect(listSignedOut.props.onRefresh).toBeUndefined();
+
+    await act(async () => {
+      useAuthStore.setState({
+        user: { id: 'u1', email: 'ana@fazenda.com', name: 'Ana', isAdmin: false },
+        token: 'tok-1',
+      });
+    });
+
+    const listSignedIn = screen.getByTestId('history-list');
+    expect(typeof listSignedIn.props.onRefresh).toBe('function');
+
+    await fireEvent(listSignedIn, 'refresh');
+    expect(flushSpy).toHaveBeenCalledWith('manual');
   });
 });
