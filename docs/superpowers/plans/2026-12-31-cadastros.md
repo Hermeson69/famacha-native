@@ -109,3 +109,21 @@ Mesmas restrições. Só `ManagementScreen/styles.module.ts`, `SyncStatusBar/`, 
 
 - [x] Ajustar o teste da situação para `Salvo na sua conta` e ver falhar; implementar.
 - [x] `npx tsc --noEmit`, `npx expo lint` e `npx jest src/features/management --maxWorkers=2` passam.
+
+## Tarefa 7: sincronização sem faixa
+
+Pedido do usuário: a faixa de situação e o botão `Sincronizar agora` poluem a tela. Mesmas restrições das tarefas anteriores.
+
+- **Remover** `components/SyncStatusBar` e a faixa com borda.
+- **Criar `components/SyncButton`**, em `actions` da `AppBar` da Gestão, só com conta conectada: `Button` `ghost`, `sm`, `iconOnly`, como os da `HistoryScreen`, com o ícone linear de atualizar do Solar (tamanho 20, `theme.colors.text`), área de toque de 44 e `accessibilityLabel` `Sincronizar`. Chama `flush('manual')`. Em `syncing`, usa o `loading` do próprio botão e fica desabilitado, sem texto na tela.
+- **Criar `components/SyncNotice`**, entre a barra e as abas. Em `idle` sem pendência nem recusa e em `syncing`, não ocupa espaço nenhum. Nos outros casos, uma linha de texto simples (`FONT_SIZES.textSmall`, `paddingHorizontal: 16`), sem borda, fundo, ícone ou botão. Só o aviso mais importante, nesta ordem:
+  1. erro: `Não deu para sincronizar. Tente de novo.` (perigo)
+  2. recusado: `1 cadastro precisa de correção` / `N cadastros precisam de correção` (perigo)
+  3. sem conexão: `Sem internet. O que você fizer fica salvo no aparelho.` (secundária)
+  4. pendente: `1 alteração ainda não enviada` / `N alterações ainda não enviadas` (secundária)
+- O contêiner do `SyncNotice` fica sempre montado, sem altura quando vazio, com `accessibilityLiveRegion="polite"`, para o leitor de tela anunciar quando o aviso aparece.
+- `data.ts`: trocar os textos `status*` e `syncNowLabel` por esses e apagar os que ficarem sem uso, inclusive `Salvo na sua conta` e `Sincronizando…`.
+- Puxar a lista para sincronizar continua igual.
+
+- [x] Testes que falham: tudo em dia não mostra texto nenhum; cada aviso e a ordem entre eles; botão chama `flush('manual')` e fica desabilitado em `syncing`; sem conta não há botão.
+- [x] Implementar; `npx tsc --noEmit`, `npx expo lint` e `npx jest src/features/management --maxWorkers=2` passam.
