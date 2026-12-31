@@ -3,7 +3,7 @@ import { CloseIcon } from '@solar-icons/react-native/linear/close';
 import { ExportIcon } from '@solar-icons/react-native/linear/export';
 import { InboxIcon } from '@solar-icons/react-native/linear/inbox';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SectionList, View } from 'react-native';
 import { useStyles, useTheme } from 'tempest-react-native-sdk';
 import { useDraftFilters } from 'tempest-react-native-sdk/hooks';
@@ -16,7 +16,9 @@ import {
   ThemedText,
 } from 'tempest-react-native-sdk/ui';
 
+import { useAuthStore } from '@/core/auth';
 import { resultDetail } from '@/core/constants';
+import { useSyncStore } from '@/features/management/stores/syncStore';
 
 import { ExportProgress } from '../../components/ExportProgress';
 import { FilterPills } from '../../components/FilterPills';
@@ -54,15 +56,40 @@ export function HistoryScreen() {
   const records = useHistoryStore((state) => state.records);
   const status = useHistoryStore((state) => state.status);
   const load = useHistoryStore((state) => state.load);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const flush = useSyncStore((state) => state.flush);
 
   const [filter, setFilter] = useState<FilterValue>(null);
   const [query, setQuery] = useState('');
   const advanced = useDraftFilters<AdvancedFilter>(emptyAdvancedFilter());
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const handlePullRefresh = useCallback(async () => {
+    if (!isAuthenticated) return;
+    setPullRefreshing(true);
+    try {
+      await flush('manual');
+    } catch {
+      // Failure state is reflected on individual records; spinner always clears.
+    } finally {
+      if (mountedRef.current) {
+        setPullRefreshing(false);
+      }
+    }
+  }, [flush, isAuthenticated]);
 
   const advancedActiveCount = countActiveAdvanced(advanced.applied);
   const filtered = useMemo(
@@ -205,8 +232,17 @@ export function HistoryScreen() {
       {exporting && canExport ? <ExportProgress progress={progress} /> : null}
 
       <SectionList
+        testID="history-list"
         sections={sections}
         keyExtractor={(item) => item.id}
+        {...(isAuthenticated
+          ? {
+              refreshing: pullRefreshing,
+              onRefresh: () => {
+                void handlePullRefresh();
+              },
+            }
+          : {})}
         ListHeaderComponent={isSelecting ? undefined : header}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>

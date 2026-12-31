@@ -1,1 +1,1 @@
-export { HistoryRepo } from './historyRepo';
+export { HistoryRepo, analysisRecordRepo } from './historyRepo';

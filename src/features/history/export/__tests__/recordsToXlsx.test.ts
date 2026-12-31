@@ -24,6 +24,8 @@ const FULL_RECORD: AnalysisRecord = {
   species: 'ovino',
   vetScore: 4,
   notes: 'Lote norte',
+  syncStatus: 'pending',
+  ownerId: null,
 };
 
 describe('recordsToXlsx', () => {

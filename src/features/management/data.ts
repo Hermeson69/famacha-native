@@ -1,0 +1,107 @@
+/** PT-BR copy for the Management feature. */
+export const MANAGEMENT_TEXTS = {
+  appBarTitle: 'Gestão',
+  loggedOutTitle: 'Entre para usar a Gestão',
+  loggedOutDescription:
+    'Propriedades, rebanhos, lotes, animais e medicamentos ficam ligados à sua conta.',
+  loginAction: 'Entrar na conta',
+  resources: {
+    animals: 'Animais',
+    batches: 'Lotes',
+    herds: 'Rebanhos',
+    properties: 'Propriedades',
+    medicines: 'Medicamentos',
+  },
+  syncLabel: 'Sincronizar',
+  statusError: 'Não deu para sincronizar. Tente de novo.',
+  statusRejectedOne: '1 cadastro precisa de correção',
+  statusRejectedMany: (count: number) => `${count} cadastros precisam de correção`,
+  statusOffline: 'Sem internet. O que você fizer fica salvo no aparelho.',
+  statusPendingOne: '1 alteração ainda não enviada',
+  statusPendingMany: (count: number) => `${count} alterações ainda não enviadas`,
+  firstSyncDownloading: 'Baixando seus cadastros…',
+  readErrorTitle: 'Não foi possível carregar os cadastros',
+  readErrorRetry: 'Tentar de novo',
+  noMatchTitle: 'Nada encontrado',
+  noMatchDescription: 'Nenhum cadastro corresponde à busca ou aos filtros.',
+  filterButtonLabel: 'Filtrar cadastros',
+  filterButtonActiveLabel: (count: number) =>
+    count === 1 ? 'Filtrar cadastros (1 ativo)' : `Filtrar cadastros (${count} ativos)`,
+  filterSheet: {
+    title: 'Filtros',
+    resetLabel: 'Redefinir',
+    clearLabel: 'Limpar',
+    applyLabel: 'Aplicar',
+  },
+  syncBadges: {
+    pending: 'Pendente',
+    failed: 'Não sincronizado',
+  },
+  deleteDialog: {
+    blockedTitle: 'Não é possível excluir',
+    blockedConfirm: 'Entendi',
+    title: (subject: string) => `Excluir ${subject}?`,
+    defaultDetail: 'Esta ação não pode ser desfeita.',
+    confirmLabel: 'Excluir',
+    cancelLabel: 'Cancelar',
+    errorMessage: 'Não foi possível excluir. Tente novamente.',
+    rowActionLabel: (name: string) => `Excluir ${name}`,
+  },
+  animalMissingTitle: 'Animal não encontrado',
+  animalMissingDescription: 'Ele pode ter sido excluído neste ou em outro aparelho.',
+  form: {
+    notFoundTitle: 'Cadastro não encontrado',
+    notFoundDescription: 'O tipo de cadastro informado não existe.',
+    backToManagement: 'Voltar para a Gestão',
+    recordMissingTitle: 'Cadastro não encontrado',
+    recordMissingDescription: 'Este cadastro não está mais neste aparelho.',
+    saveError: 'Não foi possível salvar. Tente novamente.',
+    deletedElsewhereError: 'Este cadastro foi excluído em outro aparelho.',
+    cancelLabel: 'Cancelar',
+    createLabel: 'Cadastrar',
+    saveLabel: 'Salvar',
+    discardTitle: 'Descartar alterações?',
+    discardDescription: 'As alterações feitas ainda não foram salvas.',
+    discardConfirm: 'Descartar',
+    discardCancel: 'Continuar editando',
+  },
+  eventForm: {
+    notFoundTitle: 'Evento não encontrado',
+    notFoundDescription: 'O tipo de evento informado não existe.',
+    recordMissingTitle: 'Evento não encontrado',
+    recordMissingDescription: 'Este registro não está mais neste aparelho.',
+    backToSheet: 'Voltar para a ficha',
+    registerLabel: 'Registrar',
+    animalDeletedError: 'Este animal foi excluído em outro aparelho.',
+  },
+  animalSheet: {
+    fallbackTitle: 'Animal',
+    editActionLabel: 'Editar animal',
+    deleteActionLabel: 'Excluir animal',
+    analysesLoadError: 'Não foi possível carregar as análises.',
+    analysesEmpty:
+      'Nenhuma análise ligada. Na tela de resultado, informe o brinco deste animal para ligar a análise a ele.',
+    verminoseEmpty:
+      'Nenhum evento de verminose. Registre exames de OPG e graus FAMACHA.',
+    weightsEmpty:
+      'Nenhuma pesagem. Registre peso, ECC e CPM para acompanhar o desenvolvimento ponderal.',
+    clinicalsEmpty:
+      'Nenhuma ocorrência clínica. Registre doenças, sintomas e tratamentos do animal.',
+    vaccinesEmpty: 'Nenhuma vacinação do animal, do rebanho ou da propriedade dele.',
+    movementsEmpty:
+      'Nenhuma movimentação. Registre a saída do animal: morte, roubo, alimentação ou empréstimo.',
+  },
+  animalLink: {
+    linkedTo: (name: string) => `Ligado a ${name}`,
+    unlinkLabel: 'Desfazer',
+    divergentSpecies: (animalSpecies: string, analysisSpecies: string) =>
+      `O animal está cadastrado como ${animalSpecies}, mas a análise está como ${analysisSpecies}.`,
+    useSpecies: (species: string) => `Usar ${species} na análise`,
+    linkTo: (name: string) => `Ligar a ${name}`,
+    multiplePrompt:
+      'Mais de um animal tem este brinco. Escolha qual é o desta análise.',
+    notFound: 'Nenhum animal com este brinco',
+    registerAnimal: 'Cadastrar este animal',
+    linkedElsewhere: 'O cadastro desse animal ainda não está neste aparelho.',
+  },
+} as const;

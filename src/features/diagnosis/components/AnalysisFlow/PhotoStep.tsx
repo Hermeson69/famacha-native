@@ -26,6 +26,8 @@ import {
   useHistoryStore,
   type VetScore,
 } from '@/features/history';
+import { AnimalLinkPanel } from '@/features/management/components/AnimalLinkPanel';
+import { useAnimalLink } from '@/features/management/hooks/useAnimalLink';
 import { useAppStore } from '@/shared/stores/appStore';
 
 import { engineFailure, logAnalysisError, toAnalysisFailure } from '../../analysisFailure';
@@ -34,6 +36,7 @@ import type { Photo } from '../../photoHandoff';
 import {
   AnalysisError,
   analyzePhoto,
+  discardTemporaryImage,
   type PhotoAnalysis,
   type VisionEngine,
 } from '../../vision';
@@ -91,6 +94,12 @@ export function PhotoStep({
   const [discardOpen, setDiscardOpen] = useState(false);
   const savingRef = useRef(false);
 
+  const animalLink = useAnimalLink({
+    earring: animalId,
+    species,
+    initial: null,
+  });
+
   const isReady = status.state === 'ready';
   const engineError = status.state === 'failed' ? status.error : null;
 
@@ -104,6 +113,7 @@ export function PhotoStep({
     analyzePhoto(photo.uri, run).then(
       (analysis) => {
         if (active) setResult({ state: 'done', analysis, createdAt: Date.now() });
+        else discardTemporaryImage(analysis.imageCropUri);
       },
       (error: unknown) => {
         if (!active) return;
@@ -119,6 +129,14 @@ export function PhotoStep({
       active = false;
     };
   }, [isReady, photo.uri, run]);
+
+  const cropUri = result.state === 'done' ? result.analysis.imageCropUri : null;
+  useEffect(() => {
+    if (!cropUri) return;
+    return () => {
+      if (!savingRef.current) discardTemporaryImage(cropUri);
+    };
+  }, [cropUri]);
 
   const outcome: Outcome =
     result.state === 'running' && status.state === 'failed'
@@ -160,6 +178,7 @@ export function PhotoStep({
         detection: analysis.detection,
         classification: analysis.classification,
         animalId: animalId.trim(),
+        linkedAnimalId: animalLink.linkedAnimalId,
         species,
         vetScore: isAnalyst ? vetScore : null,
         notes: '',
@@ -172,7 +191,17 @@ export function PhotoStep({
       savingRef.current = false;
       setSaving(false);
     }
-  }, [add, animalId, isAnalyst, onSaved, result, species, toast, vetScore]);
+  }, [
+    add,
+    animalId,
+    animalLink.linkedAnimalId,
+    isAnalyst,
+    onSaved,
+    result,
+    species,
+    toast,
+    vetScore,
+  ]);
 
   const skipButton = isOnly ? null : (
     <Button
@@ -214,6 +243,14 @@ export function PhotoStep({
                 species={species}
                 onAnimalIdChange={setAnimalId}
                 onSpeciesChange={setSpecies}
+                afterAnimalId={
+                  <AnimalLinkPanel
+                    view={animalLink.view}
+                    species={species}
+                    onChoose={animalLink.choose}
+                    onSpeciesChange={setSpecies}
+                  />
+                }
               />
               {isAnalyst ? <FamachaScale vetScore={vetScore} onChange={setVetScore} /> : null}
             </View>

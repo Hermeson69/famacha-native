@@ -1,19 +1,24 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { analyzePhoto, toSourceBox } from '../analyzePhoto';
+import type { PreparedPhoto } from '../preparePhoto';
 import type { EngineReply } from '../types';
 import type { RunJob } from '../useVisionEngine';
 
 jest.mock('../useVisionEngine', () => ({}));
-jest.mock('../imageSize', () => ({ readImageSize: () => mockInfo() }));
+jest.mock('../preparePhoto', () => ({ preparePhoto: (uri: string) => mockPreparePhoto(uri) }));
+jest.mock('../temporaryImage', () => ({
+  discardTemporaryImage: (uri: string) => mockDiscardTemporaryImage(uri),
+}));
 
-const mockInfo = jest.fn<() => Promise<{ width: number; height: number }>>();
-const mockLuminance = jest.fn<() => Promise<number>>();
+const mockPreparePhoto = jest.fn<(uri: string) => Promise<PreparedPhoto>>();
+const mockDiscardTemporaryImage = jest.fn<(uri: string) => void>();
+const mockLuminance = jest.fn<(uri: string) => Promise<number>>();
 const mockResize = jest.fn<(uri: string, options: { width: number }) => Promise<unknown>>();
 const mockCrop = jest.fn<(uri: string, box: unknown) => Promise<unknown>>();
 
 jest.mock('tempest-react-native-sdk/imaging', () => ({
-  measurePhotoLuminance: () => mockLuminance(),
+  measurePhotoLuminance: (uri: string) => mockLuminance(uri),
   resizeImage: (uri: string, options: { width: number }) => mockResize(uri, options),
   cropImage: (uri: string, box: unknown) => mockCrop(uri, box),
 }));
@@ -37,13 +42,12 @@ const classified: EngineReply = {
 describe('analyzePhoto', () => {
   beforeEach(() => {
     jest.resetAllMocks();
-    mockInfo.mockResolvedValue({ width: 2560, height: 1920 });
+    mockPreparePhoto.mockResolvedValue({
+      source: { width: 2560, height: 1920 },
+      frame: { uri: 'frame', width: 1280, height: 960, base64: 'FRAME' },
+    });
     mockLuminance.mockResolvedValue(120);
-    mockResize.mockImplementation(async (uri) =>
-      uri === 'photo'
-        ? { uri: 'frame', width: 1280, height: 960, base64: 'FRAME' }
-        : { uri: 'small-crop', width: 448, height: 179, base64: 'CROP' }
-    );
+    mockResize.mockResolvedValue({ uri: 'small-crop', width: 448, height: 179, base64: 'CROP' });
     mockCrop.mockResolvedValue({ uri: 'crop' });
   });
 
@@ -53,11 +57,15 @@ describe('analyzePhoto', () => {
 
     const result = await analyzePhoto('photo', run);
 
+    expect(mockLuminance).toHaveBeenCalledWith('frame');
     expect(run.mock.calls).toEqual([
       ['detect', 'FRAME'],
       ['classify', 'CROP'],
     ]);
     expect(mockCrop).toHaveBeenCalledWith('photo', box);
+    expect(mockDiscardTemporaryImage.mock.calls).toEqual([['frame'], ['crop']]);
+    expect(mockDiscardTemporaryImage).not.toHaveBeenCalledWith('small-crop');
+    expect(mockDiscardTemporaryImage).not.toHaveBeenCalledWith('photo');
     expect(result).toMatchObject({
       imageOriginalUri: 'photo',
       imageCropUri: 'small-crop',
@@ -72,7 +80,10 @@ describe('analyzePhoto', () => {
   });
 
   it('refuses a photo smaller than 320 px on its largest side with sourceSize', async () => {
-    mockInfo.mockResolvedValue({ width: 319, height: 240 });
+    mockPreparePhoto.mockResolvedValue({
+      source: { width: 319, height: 240 },
+      frame: { uri: 'frame', width: 240, height: 180, base64: 'FRAME' },
+    });
     await expect(analyzePhoto('photo', run)).rejects.toMatchObject({
       code: 'too-small',
       sourceSize: { width: 319, height: 240 },
@@ -88,7 +99,10 @@ describe('analyzePhoto', () => {
   ])(
     'analyses $width x $height with isLowResolution=$expectedLowRes',
     async ({ width, height, expectedLowRes }) => {
-      mockInfo.mockResolvedValue({ width, height });
+      mockPreparePhoto.mockResolvedValue({
+        source: { width, height },
+        frame: { uri: 'frame', width: 1280, height: 960, base64: 'FRAME' },
+      });
       run.mockResolvedValueOnce(found).mockResolvedValueOnce(classified);
 
       const result = await analyzePhoto('photo', run);
@@ -102,7 +116,7 @@ describe('analyzePhoto', () => {
     { width: 0, height: 800 },
     { width: 800, height: Number.NaN },
   ])('refuses unreadable dimensions ($width x $height) before running models', async (size) => {
-    mockInfo.mockResolvedValue(size);
+    mockPreparePhoto.mockResolvedValue({ source: size, frame: null });
     await expect(analyzePhoto('photo', run)).rejects.toMatchObject({ code: 'unreadable' });
     expect(run).not.toHaveBeenCalled();
   });
@@ -110,13 +124,16 @@ describe('analyzePhoto', () => {
   it('refuses a dark photo before running the models', async () => {
     mockLuminance.mockResolvedValue(69);
     await expect(analyzePhoto('photo', run)).rejects.toMatchObject({ code: 'too-dark' });
+    expect(mockLuminance).toHaveBeenCalledWith('frame');
     expect(run).not.toHaveBeenCalled();
+    expect(mockDiscardTemporaryImage.mock.calls).toEqual([['frame']]);
   });
 
   it('stops when no mucosa is found', async () => {
     run.mockResolvedValueOnce({ id: 1, ms: 5, detect: null });
     await expect(analyzePhoto('photo', run)).rejects.toMatchObject({ code: 'no-mucosa' });
     expect(run).toHaveBeenCalledTimes(1);
+    expect(mockDiscardTemporaryImage.mock.calls).toEqual([['frame']]);
   });
 
   it('reports an engine error with its message', async () => {
@@ -125,6 +142,20 @@ describe('analyzePhoto', () => {
       code: 'engine',
       message: 'out of memory',
     });
+    expect(mockDiscardTemporaryImage.mock.calls).toEqual([['frame']]);
+  });
+
+  it('discards the final crop too when classification fails', async () => {
+    run
+      .mockResolvedValueOnce(found)
+      .mockResolvedValueOnce({ id: 2, ms: 3, error: 'classify failed' });
+
+    await expect(analyzePhoto('photo', run)).rejects.toMatchObject({
+      code: 'engine',
+      message: 'classify failed',
+    });
+    expect(mockDiscardTemporaryImage.mock.calls).toEqual([['frame'], ['crop'], ['small-crop']]);
+    expect(mockDiscardTemporaryImage).not.toHaveBeenCalledWith('photo');
   });
 });
 

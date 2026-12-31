@@ -8,6 +8,7 @@ import { ErrorPage } from 'tempest-react-native-sdk/screens';
 
 import { restoreSession } from '@/core/auth';
 import { AppProviders } from '@/core/providers/AppProviders';
+import { ManagementSync } from '@/features/management';
 import { AppSplash } from '@/shared/components';
 
 void SplashScreen.preventAutoHideAsync();
@@ -39,6 +40,7 @@ function RootNavigator() {
 
   return (
     <View style={styles.root}>
+      <ManagementSync />
       {isHydrated ? (
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
           <Stack.Protected guard={!hasCompletedOnboarding}>
@@ -51,6 +53,9 @@ function RootNavigator() {
             {/* A swipe would skip the "discard result?" question. */}
             <Stack.Screen name="result" options={{ gestureEnabled: false }} />
             <Stack.Screen name="result/[id]" />
+            <Stack.Screen name="management/[kind]" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="management/animal/[id]/index" />
+            <Stack.Screen name="management/animal/[id]/[event]" options={{ gestureEnabled: false }} />
             <Stack.Screen name="vision-lab" />
           </Stack.Protected>
         </Stack>
