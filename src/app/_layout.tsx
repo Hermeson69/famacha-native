@@ -53,6 +53,7 @@ function RootNavigator() {
             {/* A swipe would skip the "discard result?" question. */}
             <Stack.Screen name="result" options={{ gestureEnabled: false }} />
             <Stack.Screen name="result/[id]" />
+            <Stack.Screen name="management/[kind]" options={{ gestureEnabled: false }} />
             <Stack.Screen name="vision-lab" />
           </Stack.Protected>
         </Stack>

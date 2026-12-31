@@ -20,3 +20,9 @@ export const routes = {
 export function resultDetail(id: string): Href {
   return `/result/${encodeURIComponent(id)}` as const;
 }
+
+/** Builds the typed route for creating or editing a management record. */
+export function recordForm(kind: string, id?: string): Href {
+  const path = `/management/${encodeURIComponent(kind)}`;
+  return (id ? `${path}?id=${encodeURIComponent(id)}` : path) as Href;
+}
