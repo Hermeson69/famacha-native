@@ -58,6 +58,9 @@ function isStoredPayload(value: unknown): value is StoredPayload {
     (typeof value.imageCropFile === 'string' || value.imageCropFile === null) &&
     (value.detection === null || isRecordObject(value.detection)) &&
     typeof value.animalId === 'string' &&
+    (value.linkedAnimalId === undefined ||
+      value.linkedAnimalId === null ||
+      typeof value.linkedAnimalId === 'string') &&
     (value.species === 'ovino' || value.species === 'caprino') &&
     (value.vetScore === null || isValidVetScore(value.vetScore)) &&
     typeof value.notes === 'string'
@@ -205,6 +208,9 @@ export const HistoryRepo = {
     const nextPayload: StoredPayload = {
       ...existing,
       ...(patch.animalId !== undefined ? { animalId: patch.animalId } : {}),
+      ...(patch.linkedAnimalId !== undefined
+        ? { linkedAnimalId: patch.linkedAnimalId }
+        : {}),
       ...(patch.species !== undefined ? { species: patch.species } : {}),
       ...(patch.vetScore !== undefined ? { vetScore: patch.vetScore } : {}),
       ...(patch.notes !== undefined ? { notes: patch.notes } : {}),

@@ -442,4 +442,47 @@ describe('HistoryRepo', () => {
     expect(restored?.imageOriginalUri).toBeNull();
     expect(restored?.imageCropUri).toBe(saved.imageCropUri);
   });
+
+  it('opens legacy payloads stored without linkedAnimalId and preserves/updates linkedAnimalId via patch', async () => {
+    const { HistoryRepo } = loadStorage();
+    const { getDatabase } = loadDatabase();
+    const db = await getDatabase();
+
+    const legacyPayload = {
+      id: 'legacy-1',
+      createdAt: 1000,
+      updatedAt: 1000,
+      imageOriginalFile: null,
+      imageCropFile: null,
+      detection: null,
+      classification: {
+        recommendation: 'vermifugar',
+        confidence: 0.9,
+        rawClass: 'deworm',
+      },
+      animalId: 'OV-1',
+      species: 'ovino',
+      vetScore: null,
+      notes: 'antiga',
+    };
+    await db.runAsync(
+      'INSERT INTO analyses (id, created_at, updated_at, payload) VALUES (?, ?, ?, ?)',
+      ['legacy-1', 1000, 1000, JSON.stringify(legacyPayload)]
+    );
+
+    const opened = await HistoryRepo.getById('legacy-1');
+    expect(opened).not.toBeNull();
+    expect(opened?.linkedAnimalId).toBeUndefined();
+
+    await HistoryRepo.save(
+      makeNewRecord({ id: 'linked-1', linkedAnimalId: 'animal-1', notes: 'inicial' })
+    );
+    const afterNoteEdit = await HistoryRepo.update('linked-1', { notes: 'editada' });
+    expect(afterNoteEdit?.linkedAnimalId).toBe('animal-1');
+    expect((await HistoryRepo.getById('linked-1'))?.linkedAnimalId).toBe('animal-1');
+
+    const unlinked = await HistoryRepo.update('linked-1', { linkedAnimalId: null });
+    expect(unlinked?.linkedAnimalId).toBeNull();
+    expect((await HistoryRepo.getById('linked-1'))?.linkedAnimalId).toBeNull();
+  });
 });
